@@ -6,6 +6,11 @@
 //! Same file only: a scope is mostly directories, and a dir covering a file matched most
 //! open issues on this machine's board (34 lines on 2026-11-29) — noise, not a group.
 
+/// `to=owner` already has a lane: no agent chunk takes it, so it is in no group.
+pub(crate) fn for_owner(to: Option<&str>) -> bool {
+    to == Some("owner")
+}
+
 /// The uids of `open` (`(uid, scope)`) whose scope overlaps `files`, in `open` order.
 pub(crate) fn fits(files: &[String], open: &[(String, Vec<String>)]) -> Vec<String> {
     if files.is_empty() {

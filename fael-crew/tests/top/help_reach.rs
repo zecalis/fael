@@ -115,21 +115,8 @@ const HIDDEN_FLAGS: &[&str] = &[
 /// that line must fail this test naming `--app` when the crew checkout is present.
 const CORE_WORKFLOW_FLAGS: &[&str] = &["--until", "--section", "--brief", "--pr", "--out"];
 const CREW_WORKFLOW_FLAGS: &[&str] = &[
-    "--app",
-    "--area",
-    "--parent",
-    "--label",
-    "--size",
-    "--scope",
-    "--reads",
-    "--after",
-    "--issue",
-    "--wait",
-    "--ask",
-    "--option",
-    "--open",
-    "--model",
-    "--no-worktree",
+    "--app", "--area", "--parent", "--label", "--size", "--scope", "--reads", "--after", "--issue",
+    "--open", "--model",
 ];
 
 // Known gaps reported to the owner as removable-by-hand (retire chunk):
@@ -139,6 +126,10 @@ const CREW_WORKFLOW_FLAGS: &[&str] = &[
 // `report/compact/import/mcp/kickoff/install` maintenance flags.)
 // New workflow flags must not be added here: name them in the fitting skill
 // instead (new-flag rule).
+// `--wait/--ask/--option/--no-worktree` left the list: the crew's fael-sweep
+// rewrite (fael-crew#93) stopped writing waiting chunks, and this test read the
+// installed skill, so the local gate went red on a change in another repo
+// (fael:01M8JZ3MD). `fael chunk --help` still names all four.
 
 /// The app contract: what the SwiftUI board app calls (classify, `Fael.swift`
 /// line numbers; `board --json` is `tests/golden/board-v1.json` `"v": 1`).

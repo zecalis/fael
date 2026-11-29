@@ -189,8 +189,8 @@ fael chunk approve <uid> [--model M] [--client C] [--plan p]
         "this repo's sweep input: untriaged issues, scopes in flight, drifted rows",
         "fael sweep --input
     (one JSON object for the sweep: this repo only — untriaged issues with bodies
-     and the commits naming each one (one git log for every id), scopes of
-     open/running/waiting chunks, claimed issues, and drifted decisions/notes
+     and the commits naming each one (one git log for every id), to=owner ones apart
+     in `owner`, scopes of open/running/waiting chunks, claimed issues, and drifted decisions/notes
      with from, the file that moved most and its count)",
     ),
     (
