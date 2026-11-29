@@ -129,7 +129,7 @@ fn assert_value_zero(value: &serde_json::Value, out: &str) {
     );
     assert_eq!(
         value["decision_by_state"],
-        serde_json::json!({"live": {"pushed": 0, "in_context_at_edit": 0}, "held": {"pushed": 0, "in_context_at_edit": 0}, "live_per_file": {"1": 0, "2": 0, "3": 0, ">3": 0}}),
+        serde_json::json!({"live": {"pushed": 0, "in_context_at_edit": 0}, "held": {"pushed": 0, "in_context_at_edit": 0}, "live_per_file": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, ">5": 0}}),
         "{out}"
     );
 }

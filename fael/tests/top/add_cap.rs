@@ -1,8 +1,11 @@
-//! Decision 01M5528X: at most 3 live decisions per file at `add`; `--force`
+//! Decision 01M5528X: at most 5 live decisions per file at `add`; `--force`
 //! escapes; a dormant row (its files changed unjudged) does not count.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// The cap's worth of live decisions on one file; the next add is rejected.
+const FULL: [&str; 5] = ["one one", "two two", "three three", "five five", "six six"];
 
 fn fael(d: &Path, args: &[&str]) -> (bool, String) {
     let o = Command::new(env!("CARGO_BIN_EXE_fael"))
@@ -49,13 +52,13 @@ fn add(d: &Path, text: &str, extra: &[&str]) -> (bool, String) {
 #[test]
 fn fourth_live_decision_is_rejected_with_ready_commands() {
     let d = repo();
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         let (ok, out) = add(&d, t, &[]);
         assert!(ok, "{out}");
     }
     let (ok, out) = add(&d, "four four", &[]);
     assert!(
-        !ok && out.contains("3 live decisions") && out.contains("--supersedes"),
+        !ok && out.contains("5 live decisions") && out.contains("--supersedes"),
         "{out}"
     );
     assert!(out.contains("fael close"), "{out}");
@@ -68,7 +71,7 @@ fn fourth_live_decision_is_rejected_with_ready_commands() {
 #[test]
 fn try_tail_refile_with_short_prefix_passes() {
     let d = repo();
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         let (ok, out) = add(&d, t, &[]);
         assert!(ok, "{out}");
     }
@@ -90,7 +93,7 @@ fn try_tail_refile_with_short_prefix_passes() {
 #[test]
 fn dormant_rows_do_not_count() {
     let d = repo();
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         assert!(add(&d, t, &[]).0);
     }
     // every row's only file changed unjudged: all dormant
@@ -103,10 +106,10 @@ fn dormant_rows_do_not_count() {
 fn a_rename_counts_both_names_together() {
     let d = repo();
     std::fs::write(d.join("src/b.rs"), "v1\n").unwrap();
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         assert!(add(&d, t, &[]).0);
     }
-    // the same file under its new path: the 3 rows filed before the move count
+    // the same file under its new path: the 5 rows filed before the move count
     let (mv_ok, mv_out) = fael(&d, &["mv", "src/a.rs", "src/b.rs"]);
     assert!(mv_ok, "{mv_out}");
     let (ok, out) = fael(
@@ -121,7 +124,7 @@ fn a_rename_counts_both_names_together() {
             "cap:moved-over",
         ],
     );
-    assert!(!ok && out.contains("3 live decisions"), "{out}");
+    assert!(!ok && out.contains("5 live decisions"), "{out}");
 }
 
 /// The cap counts decisions and a retired row is a note, so the reject needs no
@@ -147,7 +150,7 @@ fn a_rejected_add_runs_no_merge_proof() {
     git(&["switch", "-qc", "feat/x"]);
     assert!(fael(&d, &["add", "note", "stopped here", "--files", "src/a.rs"]).0);
     git(&["switch", "-q", "-"]);
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         assert!(add(&d, t, &[]).0);
     }
     let shim = d.join(".shim");
@@ -188,7 +191,7 @@ fn a_rejected_add_runs_no_merge_proof() {
 fn doc_file_rejection_offers_the_anchor_and_code_does_not() {
     let d = repo();
     std::fs::write(d.join("README.md"), "v1\n").unwrap();
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         let (ok, out) = fael(
             &d,
             &[
@@ -216,7 +219,7 @@ fn doc_file_rejection_offers_the_anchor_and_code_does_not() {
         ],
     );
     assert!(!ok && out.contains("--files doc:<topic>"), "{out}");
-    for t in ["one one", "two two", "three three"] {
+    for t in FULL {
         assert!(add(&d, t, &[]).0);
     }
     let (ok, out) = add(&d, "four four", &[]);
