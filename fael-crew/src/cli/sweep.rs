@@ -1,5 +1,5 @@
 //! `fael sweep --input` (sweep skill's one read): this repo only — the untriaged
-//! issues with bodies, the commits naming each one, the scopes in flight, and
+//! issues with bodies (`to=owner` ones apart, in `owner`), the commits naming each one, the scopes in flight, and
 //! the drifted rows with the file that moved most. One command, one `git log`
 //! per signal, so a sweep stops re-reading the whole board and re-finding
 //! every id.
@@ -14,6 +14,8 @@ struct Input {
     v: u32,
     root: String,
     issues: Vec<Issue>,
+    /// untriaged `to=owner` issues: already in a lane, shown and never grouped
+    owner: Vec<Issue>,
     active_scopes: Vec<Scope>,
     claimed: Vec<Claimed>,
     drifted: Vec<Drifted>,
@@ -32,15 +34,12 @@ struct Issue {
     to: Option<String>,
     commits: Vec<String>,
     /// `fix landed: <sha>`: a naming commit is on the base branch (`origin/HEAD`, offline),
-    /// so the sweeper may close the issue in one call. Fael never closes it; absent = none
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// so the sweeper may close the issue in one call. Fael never closes it; null = none
     fix_landed: Option<String>,
-    /// open/running/waiting chunks whose scope covers this issue's files — link it there
+    /// `[]` = none (as `shares`): open/running/waiting chunks whose scope names this issue's files — link it there
     /// (`fael chunk edit <uid> --issue +<id>`) instead of a new chunk, when one cause
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     fits: Vec<String>,
     /// other untriaged issues on the same files — one chunk candidate, when one cause
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     shares: Vec<String>,
 }
 
@@ -86,10 +85,14 @@ pub(crate) fn cmd(a: &Args) -> Result<ExitCode, String> {
     let log = crate::read(&r);
     let open = core::find(&log, &core::Filter::default());
     let active_scopes = scopes(&r);
+    let (owner, issues) = untriaged(&r, &log, &open, &active_scopes)
+        .into_iter()
+        .partition(|x| crate::group_hint::for_owner(x.to.as_deref()));
     let input = Input {
         v: 1,
         root: r.root.to_string_lossy().into_owned(),
-        issues: untriaged(&r, &log, &open, &active_scopes),
+        issues,
+        owner,
         active_scopes,
         claimed: claimed(&open),
         drifted: drifted(&log, &r),
@@ -137,12 +140,20 @@ fn untriaged(r: &Repo, log: &core::Log, open: &[&core::Row], active: &[Scope]) -
         .collect();
     let peers: Vec<(String, Vec<String>)> = live
         .iter()
+        .filter(|x| !crate::group_hint::for_owner(x.to.as_deref()))
         .map(|x| (x.id.clone(), x.files.clone()))
         .collect();
     live.iter()
-        .map(|x| Issue {
-            fits: crate::group_hint::fits(&x.files, &in_flight),
-            shares: crate::group_hint::shares(&x.id, &x.files, &peers),
+        .map(|x| (x, !crate::group_hint::for_owner(x.to.as_deref())))
+        .map(|(x, groups)| Issue {
+            fits: match groups {
+                true => crate::group_hint::fits(&x.files, &in_flight),
+                false => vec![],
+            },
+            shares: match groups {
+                true => crate::group_hint::shares(&x.id, &x.files, &peers),
+                false => vec![],
+            },
             fix_landed: commits
                 .get(&x.id)
                 .and_then(|c| landed(&r.root, base.as_deref()?, c)),

@@ -83,12 +83,13 @@ pub(crate) fn read(
     let issues: Vec<&core::Row> = of("issue").collect();
     let unlinked: Vec<(String, Vec<String>)> = issues
         .iter()
-        .filter(|r| fixer(&r.id).is_none())
+        .filter(|r| fixer(&r.id).is_none() && !crate::group_hint::for_owner(r.to.as_deref()))
         .map(|r| (r.id.clone(), r.files.clone()))
         .collect();
     let item = |row: &core::Row, issue: bool| {
         let chunk = issue.then(|| fixer(&row.id)).flatten();
-        let hint = issue && chunk.is_none();
+        let owners = crate::group_hint::for_owner(row.to.as_deref());
+        let hint = issue && chunk.is_none() && !owners;
         Item {
             id: row.id.clone(),
             title: row.title.clone(),
