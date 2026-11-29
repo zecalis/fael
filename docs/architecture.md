@@ -225,7 +225,7 @@ State is derived from the log and the disk on a pull, never stored: **live** (op
 
 **Lifecycle panel**: `fael stats` leads with this repo's rows by state per kind (decision, issue, note): live, held (open, some but not all stamped files changed — what the held asks ask about), dormant, retired (closed, superseded, or retired as above). The four add up to every row of the kind. `Stats.lifecycle` (`fael-core/src/stats/lifecycle.rs`, counts; `fael/src/hook/lifecycle.rs`, the disk half), read now from the cwd's repo, never from usage.
 
-**Cap** (decision 01M5528X): `add decision` (CLI and MCP) rejects before the write when a real file in `--files` already holds 3 live decisions — open, not dormant, excluding the row this add supersedes. The reject lists those 3 with ready `--supersedes <id>` and `fael close <id>` commands; `--force` files it as is, like the other shape gates. Anchors are not capped.
+**Cap** (decision 01M5528X): `add decision` (CLI and MCP) rejects before the write when a real file in `--files` already holds 5 live decisions (raised from 3, from user 2026-11-29) — open, not dormant, excluding the row this add supersedes. The reject lists those 5 with ready `--supersedes <id>` and `fael close <id>` commands; `--force` files it as is, like the other shape gates. Anchors are not capped.
 
 ## 3. API
 

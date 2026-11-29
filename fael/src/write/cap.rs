@@ -1,11 +1,12 @@
-//! Decision 01M5528X: at most `MAX_LIVE` live decisions per file. A 4th must
+//! Decision 01M5528X: at most `MAX_LIVE` live decisions per file. A 6th must
 //! supersede or merge with one of them, so noise does not grow with writers
 //! times rows. Dormant and closed rows do not count; the row this add
 //! supersedes does not either (it is leaving).
 
 use crate::core;
 
-pub(crate) const MAX_LIVE: usize = 3;
+/// Raised from 3 to 5 (from user, 2026-11-29).
+pub(crate) const MAX_LIVE: usize = 5;
 
 /// `Err` (the reject, with ready `--supersedes` and close commands) when a
 /// real file of `row` already holds `MAX_LIVE` live decisions. Anchors have no
