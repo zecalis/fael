@@ -20,6 +20,7 @@ mod chunk_prs;
 mod chunk_retype;
 mod chunk_run;
 mod chunk_scope;
+mod chunk_scope_broad;
 mod chunk_scope_cited;
 mod chunk_scope_dead;
 mod chunk_scope_gone;
