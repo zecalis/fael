@@ -30,6 +30,8 @@ pub(crate) fn warn(s: &Store, r: &crate::Repo, key: &str, at_start: bool) {
             eprintln!("warning: scope {p:?} {why} in {} — {ask}", root.display());
         } else if let Some(w) = gone::warning(root, &b.uid, p, at_start) {
             eprintln!("{w}");
+        } else if !at_start && let Some(w) = super::chunk_scope_broad::warning(root, &b.uid, p) {
+            eprintln!("{w}");
         }
     }
     let log = crate::read(r);
