@@ -330,7 +330,7 @@ pub(crate) fn close_row_as(
     warns.extend(crate::unmerged::lines(&r.root, why));
     // chunks that linked this issue stay open after the close — name them so
     // the board never grows another ghost (fail-open when no crew.db)
-    warns.extend(crate::chunks::lines(r, &target_id));
+    warns.extend(crate::chunks::lines(r, &log, &target_id));
     let mut stamp = crate::session::retire_stamp(r, &log, id);
     if let Some(by) = by {
         stamp.by = by.into();

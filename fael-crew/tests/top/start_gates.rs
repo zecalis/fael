@@ -164,6 +164,34 @@ fn start_refuses_a_linked_closed_issue_until_forced() {
 }
 
 #[test]
+fn start_goes_on_while_one_linked_issue_is_open() {
+    let d = repo();
+    let shut = issue(&d, "broken x");
+    let open = issue_on(&d, "broken y", "b.rs");
+    let u = chunk(&d, "Fix", "fix both", &["--issue", &shut, "--issue", &open]);
+    let why = "fixed in 5 → done; guard `src/a_test.rs`";
+    // one of two closed: the close names no drop, there is work left
+    let (ok, out, err) = fael(&d, &["close", &shut, why]);
+    assert!(ok, "{err}");
+    assert!(!format!("{out}{err}").contains("chunk drop"), "{out}{err}");
+    let (ok, _, err) = fael(&d, &["chunk", "start", &u, "--no-worktree"]);
+    assert!(ok, "{err}");
+    assert!(
+        err.contains(&format!("{shut} — closed: fixed in 5")),
+        "{err}"
+    );
+    assert!(err.contains("other linked issues are open"), "{err}");
+    assert!(!err.contains("chunk drop"), "{err}");
+    // the last one closed: now it names the drop
+    let (ok, out, err) = fael(&d, &["close", &open, why]);
+    assert!(ok, "{err}");
+    assert!(
+        format!("{out}{err}").contains(&format!("fael chunk drop {u}")),
+        "{out}{err}"
+    );
+}
+
+#[test]
 fn a_brief_citing_a_superseded_row_prints_its_successor() {
     let d = repo();
     let old = issue(&d, "old way");

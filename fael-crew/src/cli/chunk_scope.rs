@@ -86,11 +86,12 @@ pub(crate) fn stale_warnings_in(
 ) -> Vec<String> {
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut out = Vec::new();
+    let all_shut = issues.iter().all(|id| shut.contains(id.as_str()));
     for id in issues {
         if !shut.contains(id.as_str()) || !seen.insert(id.clone()) {
             continue;
         }
-        out.push(linked_line(id, &close_first_line(log, id), uid));
+        out.push(linked_line(id, &close_first_line(log, id), uid, all_shut));
     }
     for (cite, first, id) in closed_cites_ids(title, brief, log, (shut, keys)) {
         if !seen.insert(id) {
@@ -101,17 +102,20 @@ pub(crate) fn stale_warnings_in(
     out
 }
 
-/// Linked-issue warning: the fix landed elsewhere, so the action is drop
-/// (not a brief edit — the link stays). A deliberate reopen starts with
-/// `--force` after a note.
-fn linked_line(id: &str, first: &str, uid: &str) -> String {
-    format!(
-        "warning: linked issue {id} — closed: {first} — done elsewhere? fael chunk drop {uid} …"
-    )
+/// Linked-issue warning. Every link closed: the fix landed elsewhere, so the action is
+/// drop (not a brief edit — the link stays). Some still open: only that part is done.
+fn linked_line(id: &str, first: &str, uid: &str, all_shut: bool) -> String {
+    let next = if all_shut {
+        format!("done elsewhere? fael chunk drop {uid} …")
+    } else {
+        "skip that part, other linked issues are open".to_string()
+    };
+    format!("warning: linked issue {id} — closed: {first} — {next}")
 }
 
-/// `fael chunk start` (issue 01M5FMHQX): a chunk whose linked issue is closed is
-/// refused before anything is claimed. A brief cite of a closed row is not refused:
+/// `fael chunk start` (issue 01M5FMHQX): a chunk whose linked issues are all closed is
+/// refused before anything is claimed; with one still open there is work left, so it
+/// starts and the closed ones only warn. A brief cite of a closed row is not refused:
 /// `cited rows now` prints its live state with the close text, so the agent reads what
 /// is true at start. `--force` starts anything anyway.
 pub(crate) fn gate(s: &Store, r: &crate::Repo, uid: &str) -> Result<(), String> {
@@ -123,20 +127,20 @@ pub(crate) fn gate(s: &Store, r: &crate::Repo, uid: &str) -> Result<(), String> 
     }
     let log = crate::read(r);
     let shut = fael_core::closed(&log);
-    let mut linked: Vec<String> = Vec::new();
-    for id in &b.issues {
-        if !shut.contains(id.as_str()) {
-            continue;
-        }
-        linked.push(format!(
-            "  linked issue {id} — closed: {}",
-            close_first_line(&log, id)
-        ));
-    }
-    if linked.is_empty() {
+    if b.issues.is_empty() || b.issues.iter().any(|id| !shut.contains(id.as_str())) {
         return Ok(());
     }
-    // A linked issue closed means the work landed elsewhere: the way out is drop,
+    let linked: Vec<String> = b
+        .issues
+        .iter()
+        .map(|id| {
+            format!(
+                "  linked issue {id} — closed: {}",
+                close_first_line(&log, id)
+            )
+        })
+        .collect();
+    // Every linked issue closed means the work landed elsewhere: the way out is drop,
     // not a note + restart. Name it so the agent does not "fix" a done chunk by
     // starting it again.
     let action = format!(
