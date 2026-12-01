@@ -164,6 +164,22 @@ pub fn is_chunk(db: &Path, tok: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Ledger row ids chunk `uid` links. Empty when unreadable. Fail-open like
+/// [`linked_open_chunks`].
+pub fn chunk_issues(db: &Path, uid: &str) -> Vec<String> {
+    let Some(c) = readonly(db) else {
+        return Vec::new();
+    };
+    let Ok(mut q) = c.prepare(
+        "SELECT i.row_id FROM chunk_issue i JOIN chunk c ON c.id = i.chunk WHERE c.uid = ?1",
+    ) else {
+        return Vec::new();
+    };
+    q.query_map([uid], |r| r.get(0))
+        .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+        .unwrap_or_default()
+}
+
 /// Open chunks linked to ledger row `row_id` — `(uid, state)`, oldest first.
 /// Empty when no db, no tables, or none linked. Fail-open: crew owns writes.
 pub fn linked_open_chunks(db: &Path, row_id: &str) -> Vec<(String, String)> {
