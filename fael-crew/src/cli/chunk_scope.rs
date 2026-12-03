@@ -336,9 +336,9 @@ fn outside_line(
             c.state,
             c.uid
         ),
-        (true, None) => format!(
-            "fact: brief names {p}, not in scope — go on; chunk done lists it as outside"
-        ),
+        (true, None) => {
+            format!("fact: brief names {p}, not in scope — go on; chunk done lists it as outside")
+        }
         (false, h) => format!(
             "warning: brief names {p}, not in scope{} — fael chunk edit {uid} --scope … · only read? write \"read {p}\"{}",
             h.map_or(String::new(), |c| format!(" (in {}'s scope)", label(c))),

@@ -210,31 +210,7 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
         println!("forced: {f}");
     }
     say_joint(&o, &st, &store, here)?;
-    // plan fael-row-retire c3: contracts and open decisions and notes on files under the
-    // chunk's scope, verdicts ready — the agent judges, start never blocks. `fael` words them
-    // (its session state and said-once outbox), so this asks it.
-    {
-        let scope: Vec<String> = st
-            .chunks
-            .iter()
-            .filter_map(|c| c.scope.as_deref())
-            .flat_map(str::lines)
-            .map(String::from)
-            .collect();
-        let out = crate::fael_bin::held("start", &scope, &linked);
-        // the link call names the chunk it was started for
-        // only the issues block carries the placeholder; a held row's text stays as written
-        let (head, issues) = out
-            .split_once("\nopen issues on this scope")
-            .unwrap_or((&out, ""));
-        match issues.is_empty() {
-            true => print!("{out}"),
-            false => print!(
-                "{head}\nopen issues on this scope{}",
-                issues.replace("{uid}", uid)
-            ),
-        }
-    }
+    print_held(&st, r, uid, &linked);
     // the declared scope may name a re-export while the work lives elsewhere
     // (th.ts spreads start.ts): warn now, not only at done's outside report.
     // A fresh start has no earlier run, so only a resume prints drift.
@@ -251,6 +227,32 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     // e3 scoped board default: this plan's open rows, plus colliding chunks.
     print!("{}", scoped_board_lines(&st));
     Ok(())
+}
+
+/// Plan fael-row-retire c3: contracts and open decisions and notes on files under the
+/// chunk's scope, verdicts ready — the agent judges, start never blocks. `fael` words them
+/// (its session state and said-once outbox), so this asks it.
+fn print_held(st: &fael_crew::Started, r: &Repo, uid: &str, linked: &[String]) {
+    let scope: Vec<String> = st
+        .chunks
+        .iter()
+        .filter_map(|c| c.scope.as_deref())
+        .flat_map(str::lines)
+        .map(String::from)
+        .collect();
+    let out = crate::fael_bin::held("start", &scope, linked);
+    // the link call names the chunk it was started for
+    // only the issues block carries the placeholder; a held row's text stays as written
+    let (head, issues) = out
+        .split_once("\nopen issues on this scope")
+        .unwrap_or((&out, ""));
+    match issues.is_empty() {
+        true => print!("{out}"),
+        false => print!(
+            "{head}\nopen issues on this scope{}",
+            issues.replace("{uid}", uid)
+        ),
+    }
 }
 
 /// Start-time drift on a resume: the same facts `chunk status` shows, fail-open and
