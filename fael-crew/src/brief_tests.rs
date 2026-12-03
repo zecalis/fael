@@ -59,10 +59,12 @@ fn the_brief_prints_the_plan_sections_once() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     let t = st.text();
     assert!(
-        t.starts_with("started: run R · A — do the work now."),
+        t.starts_with("started: run R · A on b in /w — do the work now."),
         "{t}"
     );
     assert!(t.contains("\nfael run R · 2 paired chunks\n"), "{t}");
@@ -88,6 +90,8 @@ fn the_brief_prints_the_plan_sections_once() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     assert!(one.text().contains("\n# 1 — titled with its label (C)\n"));
     assert!(t.contains("brief A") && t.contains("brief B"), "{t}");
@@ -118,6 +122,8 @@ fn the_brief_prints_the_plan_sections_once() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(
@@ -140,6 +146,8 @@ fn the_brief_prints_the_plan_sections_once() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(!t.contains("## 1. Goal") && t.contains("brief E"), "{t}");
@@ -199,6 +207,8 @@ fn start_full_prints_the_full_rules_and_the_lean_start_the_core() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     assert!(st.render(true, true).contains("lane: one scope"));
     assert!(!st.render(false, true).contains("lane: one scope"));
@@ -219,6 +229,8 @@ fn a_section_left_as_plan_new_wrote_it_is_not_printed() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("## 1. Goal"), "{t}");
@@ -241,6 +253,8 @@ fn a_section_left_as_plan_new_wrote_it_is_not_printed() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     // a blank Goal still prints the plan header with its fill pointer
@@ -299,6 +313,8 @@ fn the_brief_opens_each_chunk_with_a_tldr_naming_done() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(
@@ -319,6 +335,8 @@ fn the_brief_opens_each_chunk_with_a_tldr_naming_done() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(
@@ -366,6 +384,8 @@ fn only_a_mixed_chunk_gets_the_delegate_line() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("small-model subagents"), "{t}");
@@ -381,6 +401,8 @@ fn the_default_brief_is_handoff_and_tldr_with_rules_once() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     let lean = st.render(false, false);
     assert!(
@@ -418,10 +440,12 @@ fn start_resume_short_orders_run_tldr_resume_pointer() {
         orphaned: vec![],
         resumed: true,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     let short = st.render_short();
     assert!(
-        short.starts_with("resumed: run R · A — do the work now."),
+        short.starts_with("resumed: run R · A on b in /w — do the work now."),
         "{short}"
     );
     let (run, tldr, resume, ptr) = (
@@ -470,6 +494,8 @@ fn an_unseen_run_names_its_start_and_its_stall() {
             orphaned: vec![],
             resumed: true,
             forced: vec![],
+            worktree: Some("/w".into()),
+            branch: Some("b".into()),
         }
         .render_short()
     };
@@ -507,6 +533,8 @@ fn an_unseen_run_names_its_start_and_its_stall() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(
@@ -544,6 +572,8 @@ fn the_brief_renders_avoid_cards_with_doing_and_do() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     for needle in ["avoid:", "who:", "where:", "when:", "doing:", "do:"] {
@@ -563,6 +593,8 @@ fn only_a_size_l_chunk_gets_the_l_box() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("L: big chunk"), "{t}");
@@ -577,6 +609,8 @@ fn only_a_size_l_chunk_gets_the_l_box() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(!t.contains("L: big chunk"), "{t}");
@@ -594,6 +628,8 @@ fn a_section_updated_past_the_start_is_marked() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("(changed since start)"), "{t}");
@@ -605,6 +641,8 @@ fn a_section_updated_past_the_start_is_marked() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(!t.contains("(changed since start)"), "{t}");
@@ -621,6 +659,8 @@ fn the_brief_names_the_run_base_short() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("base abcdef12"), "{t}");
@@ -634,6 +674,8 @@ fn what_landed_since_the_brief_comes_before_the_tldr_and_is_silent_when_none() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     };
     let quiet = one(chunk("A")).render(false, false);
     assert!(!quiet.contains("landed since"), "{quiet}");

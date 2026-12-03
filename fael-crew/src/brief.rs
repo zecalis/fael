@@ -225,6 +225,8 @@ impl Started {
 
     /// First line of a successful start: the agent does the work now. A resume
     /// names `resumed`, a fresh start names `started`; failures never print it.
+    /// Names the run's effective seat (branch/worktree) so the agent sees where
+    /// its edits land; pair joins the partner's seat.
     pub fn begin_line(&self) -> String {
         let uid = self
             .chunks
@@ -232,8 +234,13 @@ impl Started {
             .map(|c| c.uid.as_str())
             .unwrap_or("<uid>");
         let verb = if self.resumed { "resumed" } else { "started" };
+        let seat = match (&self.worktree, &self.branch) {
+            (Some(w), Some(b)) => format!(" on {b} in {w}"),
+            (Some(w), None) => format!(" detached in {w}"),
+            (None, _) => String::from(" (no worktree)"),
+        };
         format!(
-            "{verb}: run {} · {uid} — do the work now. If something blocks Done, record it with fael chunk wait {uid} --on owner \"<question>\".",
+            "{verb}: run {} · {uid}{seat} — do the work now. If something blocks Done, record it with fael chunk wait {uid} --on owner \"<question>\".",
             self.run
         )
     }

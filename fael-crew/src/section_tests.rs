@@ -55,6 +55,8 @@ fn brief_text(s: &Store, uid: &str) -> String {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text()
 }

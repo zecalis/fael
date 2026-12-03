@@ -55,6 +55,8 @@ fn a_done_chunk_on_my_files_is_handed_over_with_its_left_ids() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     let uid = b_uid(&t);
@@ -118,6 +120,8 @@ fn by_file_is_newest_first_and_capped_with_the_rest_counted() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(t.contains("(2 more such chunks not shown)"), "{t}");
@@ -157,6 +161,8 @@ fn by_file_entries_are_one_line_without_handoff_text() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(!t.contains("text-"), "{t}");
@@ -202,6 +208,8 @@ fn a_running_chunks_touch_shows_live_in_a_scope_overlapping_brief() {
         orphaned: vec![],
         resumed: false,
         forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
     }
     .text();
     assert!(

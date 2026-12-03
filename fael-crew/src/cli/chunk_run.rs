@@ -41,14 +41,6 @@ fn stack_contains(
     Ok(out)
 }
 
-/// The branch's upstream is `[gone]`: its remote branch was deleted (a PR merged or closed).
-/// Only shapes the seat refusal's retry line; a fresh branch cut from `origin/main` is not gone.
-fn upstream_gone(root: &std::path::Path, branch: &str) -> bool {
-    let r = format!("refs/heads/{branch}");
-    crate::git(root, &["for-each-ref", "--format=%(upstream:track)", &r]).as_deref()
-        == Some("[gone]")
-}
-
 /// The joint handshake line plus the mode's seating rule (pair/lane/stack/follow).
 fn say_joint(o: &Start, st: &fael_crew::Started, store: &Store, here: &Here) -> Result<(), String> {
     let (Some(j), false) = (o.joint, o.with.is_empty()) else {
@@ -158,7 +150,9 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
             .map(|m| fael_crew::Joint::parse(&m))
             .transpose()?,
         stack_contains: Vec::new(),
-        here_branch_gone: here.branch.is_some_and(|b| upstream_gone(&r.root, b)),
+        here_branch_gone: here
+            .branch
+            .is_some_and(|b| super::chunk_branch::upstream_gone(&r.root, b)),
     };
     let mut store = Store::open(&db(r))?;
     // `--as stack` is cut from the partner's branch: HEAD must already contain its tip
@@ -168,12 +162,63 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     if !o.force {
         crate::chunk_scope::gate(&store, r, uid)?;
     }
+    // Fresh starts cut an owned branch before the run row (pair joins the
+    // partner's seat, --no-worktree takes no slot).
+    let (here_branch, cut) = super::chunk_branch::ensure_seat(&store, &r.root, uid, here, &mut o)?;
+    let here_now = Here {
+        worktree: here.worktree,
+        branch: here_branch.as_deref(),
+        now: here.now,
+        run: here.run,
+    };
     // a session whose held mark exists already read the chunk rules at its first start
     let rules_seen = session
         .as_deref()
         .and_then(crate::chunk::held)
         .is_some_and(|m| m.exists());
-    let mut st = store.start(uid, &o, here)?;
+    claim_and_report(
+        a, r, uid, &o, &mut store, &here_now, cut, &session, rules_seen,
+    )
+}
+
+/// Claim the run (restoring the checkout on failure) and print the brief.
+#[allow(clippy::too_many_arguments)]
+fn claim_and_report(
+    a: &Args,
+    r: &Repo,
+    uid: &str,
+    o: &Start,
+    store: &mut Store,
+    here_now: &Here,
+    cut: super::chunk_branch::Cut,
+    session: &Option<String>,
+    rules_seen: bool,
+) -> Result<(), String> {
+    let mut st = match store.start(uid, o, here_now) {
+        Ok(st) => st,
+        Err(e) => {
+            // the run never started: put the checkout back where it was, best effort.
+            if let Some((_, _, orig)) = cut {
+                let restored = match orig {
+                    Some(b) => crate::board::git_output(&r.root, &["switch", b.as_str()])
+                        .is_some_and(|(c, _)| c == Some(0)),
+                    None => {
+                        let sha = o.base.clone().unwrap_or_else(|| "HEAD".to_string());
+                        crate::board::git_output(&r.root, &["switch", "--detach", sha.as_str()])
+                            .is_some_and(|(c, _)| c == Some(0))
+                    }
+                };
+                // a failed restore leaves the cut branch checked out: say so, keep the
+                // original error first so the retry stays actionable.
+                if !restored {
+                    return Err(format!(
+                        "{e}\nnote: could not restore the previous checkout — `git status` shows where you are"
+                    ));
+                }
+            }
+            return Err(e);
+        }
+    };
     if let Some(m) = session.as_deref().and_then(crate::chunk::held) {
         // the Stop hook finds this db from any cwd; a failed write only skips stamps
         let _ = m.parent().map(std::fs::create_dir_all);
@@ -188,7 +233,7 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     // begin first: the agent does the work now; notes follow before the brief.
     let begin = st.begin_line();
     println!("{begin}");
-    say_start_notes(&st, here);
+    say_start_notes(&st, here_now);
     // c5: same-session retry returns the live R short — sections, answers, notes,
     // hand-offs and held rows stay in the first brief (session invariant); --full
     // reprints the whole brief from lifecycle truth (crew.db run + plan sections).
@@ -209,7 +254,7 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     for f in &st.forced {
         println!("forced: {f}");
     }
-    say_joint(&o, &st, &store, here)?;
+    say_joint(o, &st, store, here_now)?;
     print_held(&st, uid, &linked);
     // the declared scope may name a re-export while the work lives elsewhere
     // (th.ts spreads start.ts): warn now, not only at done's outside report.

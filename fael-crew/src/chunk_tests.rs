@@ -72,7 +72,10 @@ fn add_makes_the_inbox_and_a_draft_never_starts() {
     let st = s.start(&o, &Start::default(), &here("/wt")).unwrap();
     let text = st.text();
     assert!(
-        text.starts_with(&format!("started: run {} · {o} — do the work now.", st.run)),
+        text.starts_with(&format!(
+            "started: run {} · {o} on b in /wt — do the work now.",
+            st.run
+        )),
         "{text}"
     );
     assert!(text.contains(&format!("fael run {} ·", st.run)), "{text}");
@@ -161,14 +164,16 @@ fn run_end_forced_takeover_and_fencing() {
     let e = s.after(&c, &other, "why", &here_on("/b", "x")).unwrap_err();
     assert!(e.contains("was started in"), "after is fenced too: {e}");
     assert_eq!(live(&s, &c), 1, "a fenced after ends no run");
-    // one worktree is one seat, but the branch is a seat too (issue 01M7CRGP):
-    // another chunk's stalled run there ends, yet its branch stays — refused
+    // one worktree is one seat: another chunk's stalled run there ends, and the
+    // branch seat is gone (start-begins) — the CLI cuts before the run row, the
+    // store records the given branch as is.
     let stalled = Start {
         stale: "2999-01-01T00:00:00Z".into(),
         ..Start::default()
     };
-    let e = s.start(&other, &stalled, &here("/c")).unwrap_err();
-    assert!(e.contains("branch b") && e.contains(&c), "{e}");
+    let st = s.start(&other, &stalled, &here("/c")).unwrap();
+    assert!(!st.resumed);
+    assert_eq!((live(&s, &c), live(&s, &other)), (0, 1));
     // on a fresh branch the start goes through and the stalled run ends
     s.start(&other, &stalled, &here_on("/c", "other")).unwrap();
     assert_eq!((live(&s, &c), live(&s, &other)), (0, 1));

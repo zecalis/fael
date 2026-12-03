@@ -36,6 +36,7 @@ mod done_scope;
 mod help_reach;
 mod joint_fixes;
 mod plan;
+mod start_branch;
 mod start_gates;
 mod start_gone;
 mod start_resume;

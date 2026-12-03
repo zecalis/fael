@@ -171,12 +171,11 @@ fn done_from_the_wave_branch_claims_the_lanes_diff_and_says_what_left_its_scope(
     let c: Value = serde_json::from_str(&f(&["chunk", "show", &l2, "--json"])).unwrap();
     assert_eq!(c["scope"], serde_json::json!(["l2/b.txt"]));
 
-    // issue 01M4TPHM: a solo agent starts on the trunk, then branches: the cwd's branch is
-    // the work, not the trunk the run recorded
+    // start-begins: a solo agent starting on the trunk gets its own branch at
+    // start (label "s"), so the work there is the run's diff — no trunk fallback.
     let s = add("s", "s/");
     git(&d, &["switch", "-q", "main"]);
     f(&["chunk", "start", &s]);
-    git(&d, &["switch", "-q", "-c", "solo"]);
     for p in ["s/a.txt", "solo.txt"] {
         std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
         std::fs::write(d.join(p), "solo").unwrap();
@@ -315,6 +314,7 @@ fn done_lists_the_open_rows_on_touched_files_with_their_verdicts() {
     }
     git(&d, &["add", "w"]);
     git(&d, &["commit", "-qm", "w"]);
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
     let n = std::cell::Cell::new(0);
     let row = |kind: &str, file: &str| {
         n.set(n.get() + 1); // distinct text: an identical open row is not filed twice
@@ -338,10 +338,9 @@ fn done_lists_the_open_rows_on_touched_files_with_their_verdicts() {
     let ids: Vec<String> = (0..6).map(|_| row("decision", "w/a.txt,w/b.txt")).collect();
     let (issue, other) = (row("issue", "w/a.txt"), row("note", "w/b.txt"));
     let asleep = row("decision", "w/a.txt");
-    // a chunk whose diff touches w/a.txt
+    // a chunk whose diff touches w/a.txt (start already cut its own branch)
     let (u, v) = (add("u"), add("v"));
     f(&["chunk", "start", &u]);
-    git(&d, &["switch", "-q", "-c", "touch"]);
     std::fs::write(d.join("w/a.txt"), "v2").unwrap();
     git(&d, &["commit", "-qam", "touch"]);
     let out = f(&["chunk", "done", &u, "h", "--left", "none"]);
@@ -369,7 +368,6 @@ fn done_lists_the_open_rows_on_touched_files_with_their_verdicts() {
     // a chunk whose diff touches nothing with rows: the e3 one-liner, then done
     git(&d, &["switch", "-q", "main"]);
     f(&["chunk", "start", &v]);
-    git(&d, &["switch", "-q", "-c", "quiet"]);
     std::fs::write(d.join("w/c.txt"), "v1").unwrap();
     git(&d, &["add", "w/c.txt"]);
     git(&d, &["commit", "-qm", "quiet"]);
@@ -395,6 +393,7 @@ fn done_warns_on_an_older_unlinked_issue_under_the_scope() {
     }
     git(&d, &["add", "w"]);
     git(&d, &["commit", "-qm", "w"]);
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
     let id_of = |out: String| {
         let w = out
             .split_whitespace()
@@ -414,7 +413,6 @@ fn done_warns_on_an_older_unlinked_issue_under_the_scope() {
     ]);
     let u = u.split_whitespace().next().unwrap().to_string();
     f(&["chunk", "start", &u]);
-    git(&d, &["switch", "-q", "-c", "touch"]);
     std::fs::write(d.join("w/a.txt"), "v2").unwrap();
     git(&d, &["commit", "-qam", "touch"]);
     f(&["close", &linked, "fixed", "--force"]);

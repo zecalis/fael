@@ -6,6 +6,7 @@
 mod board;
 mod chunk;
 mod chunk_ask;
+mod chunk_branch;
 mod chunk_conflicts;
 mod chunk_drift;
 mod chunk_elsewhere;
