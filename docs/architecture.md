@@ -83,7 +83,10 @@ A change must never:
 - guess when the log is ambiguous
 - police the developer's process — worktree, branch, or git flow. Fael carries the work
   between agents, never decides how it is done: an assignment or a claim informs. A claim is race-safe (one winner) but gates only the
-  claim: `--force` takes it over, and no edit is ever blocked.
+  claim: `--force` takes it over, and no edit is ever blocked. This binds core; fael crew,
+  the owner's workflow, may refuse a `chunk start` whose run would be recorded wrong or could
+  not ship (another chunk's branch, a gone upstream), always with the retry line and
+  `--force --because`.
 
 **Intake** (plans `fael-intake`, `ledger-intake`; decisions 01M4V3AD, 01M4TNGS, 01M5D68M9). Fael reaches
 the outside world only through an app's adapter — never a user or a user's channel (Facebook, LINE,

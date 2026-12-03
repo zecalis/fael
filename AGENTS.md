@@ -39,6 +39,9 @@ approves its set, on Sonnet (decision 01M5FMHQZ);
 the owner merges every PR; fael itself
 never starts an agent turn or re-prompts on idle,
 adds no daemon, never guesses, never polices the developer's process (worktree, branch, git flow).
+That last rule binds core. fael crew is the owner's own workflow: `chunk start` may refuse a
+checkout whose run would be recorded wrong or could not ship — another chunk's branch, a branch
+whose upstream is gone — with the one retry line and `--force --because` (decision 01M8Y1CM).
 Assigning and claiming inform. A claim is race-safe (of two agents, one wins) but only gates the claim — `--force` takes it over, no edit is ever blocked.
 Claims about value (README, docs, PRs) say only what `fael stats` shows — what fael handed over
 and how often it was in front of the agent at an edit (`value.by_event`, `value.cross_agent`).
