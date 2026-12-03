@@ -459,8 +459,8 @@ fn seat_taken(
 
 /// Freshness of the live holder for the claim reject: last seen + whether it
 /// counts as stalled, so the agent judges stale without a manual `git status`
-/// round. Live = seen within 30 min; verify the seat (`git -C <wt> status`,
-/// branch alive) before `--force`.
+/// round. Live = seen within 30 min; confirm the seat is empty (`git -C <wt> status`,
+/// branch alive) for `--force`.
 fn holder_freshness(tx: &Transaction, r_id: i64, stale: &str) -> Result<String, String> {
     let row: Option<(String, Option<String>, Option<String>)> = tx
         .query_row(

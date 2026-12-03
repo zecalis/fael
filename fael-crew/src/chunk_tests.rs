@@ -72,7 +72,11 @@ fn add_makes_the_inbox_and_a_draft_never_starts() {
     let st = s.start(&o, &Start::default(), &here("/wt")).unwrap();
     let text = st.text();
     assert!(
-        text.starts_with(&format!("fael run {} ·", st.run)),
+        text.starts_with(&format!("started: run {} · {o} — do the work now.", st.run)),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("fael run {} ·", st.run)),
         "{text}"
     );
     assert!(text.contains("do the work") && text.contains(&format!("fael chunk done {o}")));

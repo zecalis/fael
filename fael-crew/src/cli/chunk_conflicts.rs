@@ -83,7 +83,7 @@ pub(super) fn check(mine: &Path, neighbours: Vec<StatusSide>) -> Vec<Hit> {
 
 fn note(uid: &str, files: &[String]) -> String {
     format!(
-        "fael chunk note {uid} \"I also edit {}: coordinate before merging\"",
+        "fael chunk note {uid} \"I also edit {}: our edits overlap; this note keeps both visible\"",
         files.join(", ")
     )
 }

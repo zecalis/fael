@@ -48,9 +48,10 @@ fn a_lost_start_prints_no_brief_and_its_run_end_ends_nothing() {
         &["chunk", "start", &u, "--run", "R1", "--client", "claude"],
     );
     assert!(
-        ok && brief.starts_with("fael run R1 · 1 chunk\n"),
+        ok && brief.starts_with(&format!("started: run R1 · {u} — do the work now.")),
         "{brief}"
     );
+    assert!(brief.contains("fael run R1 · 1 chunk\n"), "{brief}");
     // a start outside R1's worktree (same worktree = same seat, taken over) loses
     let (ok, out, err) = fael(&d, &["chunk", "start", &u, "--run", "R2", "--no-worktree"]);
     assert!(!ok && out.is_empty(), "the shell opens no agent: {out}");

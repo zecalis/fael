@@ -91,7 +91,13 @@ pub(crate) fn stale_warnings_in(
         if !shut.contains(id.as_str()) || !seen.insert(id.clone()) {
             continue;
         }
-        out.push(linked_line(id, &close_first_line(log, id), uid, all_shut));
+        out.push(linked_line(
+            id,
+            &close_first_line(log, id),
+            uid,
+            all_shut,
+            at_start,
+        ));
     }
     for (cite, first, id) in closed_cites_ids(title, brief, log, (shut, keys)) {
         if !seen.insert(id) {
@@ -102,15 +108,17 @@ pub(crate) fn stale_warnings_in(
     out
 }
 
-/// Linked-issue warning. Every link closed: the fix landed elsewhere, so the action is
-/// drop (not a brief edit — the link stays). Some still open: only that part is done.
-fn linked_line(id: &str, first: &str, uid: &str, all_shut: bool) -> String {
+/// Linked-issue fact at start, warning elsewhere. Every link closed: the fix landed
+/// elsewhere, so the action is drop (not a brief edit — the link stays). Some still
+/// open: only that part is done.
+fn linked_line(id: &str, first: &str, uid: &str, all_shut: bool, at_start: bool) -> String {
     let next = if all_shut {
         format!("done elsewhere? fael chunk drop {uid} …")
     } else {
         "skip that part, other linked issues are open".to_string()
     };
-    format!("warning: linked issue {id} — closed: {first} — {next}")
+    let kind = if at_start { "fact" } else { "warning" };
+    format!("{kind}: linked issue {id} — closed: {first} — {next}")
 }
 
 /// `fael chunk start` (issue 01M5FMHQX): a chunk whose linked issues are all closed is
@@ -201,13 +209,13 @@ fn closed_cites_ids(
     out
 }
 
-/// One closed-ref warning: the close text's first line, so the planner sees why it settled.
+/// One closed-ref fact: the close text's first line, so the planner sees why it settled.
 /// At start the remedy is a note (the running agent never edits the brief); elsewhere the
 /// owner or planner edits it.
 fn closed_line(cite: &str, first: &str, uid: &str, at_start: bool) -> String {
     if at_start {
         format!(
-            "warning: brief cites {cite} — closed: {first} — fael chunk note {uid} \"<what changed>\""
+            "fact: brief cites {cite} — closed: {first} — fael chunk note {uid} \"<what changed>\""
         )
     } else {
         format!("warning: brief cites {cite} — closed: {first} — fael chunk edit {uid} --brief …")
@@ -311,8 +319,8 @@ fn brief_paths(s: &Store, root: &Path, b: &fael_crew::Brief, at_start: bool) {
     }
 }
 
-/// One brief-path warning. The planner may widen the scope; the starter may not, so it is
-/// told to coordinate with the chunk holding the path (`chunk note`) or go on.
+/// One brief-path fact. The planner may widen the scope; the starter may not, so it is
+/// told to note the chunk holding the path (`chunk note`) or go on.
 fn outside_line(
     uid: &str,
     p: &str,
@@ -323,19 +331,19 @@ fn outside_line(
         |c: &fael_crew::BoardChunk| format!("{}/{}", c.plan, c.label.as_deref().unwrap_or(&c.uid));
     match (at_start, holder) {
         (true, Some(c)) => format!(
-            "warning: brief names {p}, in {}'s scope ({}) — editing it? coordinate: fael chunk note {} \"<text>\" · only reading? go on",
+            "fact: brief names {p}, in {}'s scope ({}) — to write there: fael chunk note {} \"<text>\" · only reading? go on",
             label(c),
             c.state,
             c.uid
         ),
         (true, None) => format!(
-            "warning: brief names {p}, not in scope — go on; chunk done lists it as outside"
+            "fact: brief names {p}, not in scope — go on; chunk done lists it as outside"
         ),
         (false, h) => format!(
             "warning: brief names {p}, not in scope{} — fael chunk edit {uid} --scope … · only read? write \"read {p}\"{}",
             h.map_or(String::new(), |c| format!(" (in {}'s scope)", label(c))),
             h.map_or(String::new(), |c| format!(
-                " · or coordinate: fael chunk note {} \"<text>\"",
+                " · or to record overlap: fael chunk note {} \"<text>\"",
                 c.uid
             ))
         ),

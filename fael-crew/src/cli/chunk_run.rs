@@ -97,7 +97,7 @@ fn say_start_notes(st: &fael_crew::Started, here: &Here) {
             && here.branch.is_some_and(|h| h != b)
         {
             println!(
-                "note: you are on branch {}, last run was on branch {b} — `git status` before the first edit",
+                "note: you are on branch {}, last run was on branch {b} — branches differ; `git status` shows the current checkout",
                 here.branch.unwrap_or("?")
             );
         }
@@ -203,6 +203,9 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
             &begin
         )
     );
+    // facts, not stops: work may begin because this start succeeded; what follows
+    // is information for the run, never a block.
+    println!("facts (not stops):");
     for f in &st.forced {
         println!("forced: {f}");
     }
@@ -234,10 +237,15 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     }
     // the declared scope may name a re-export while the work lives elsewhere
     // (th.ts spreads start.ts): warn now, not only at done's outside report.
+    // A fresh start has no earlier run, so only a resume prints drift.
+    let resumed = st.chunks.iter().any(|c| c.resume.is_some());
     if let Ok(s) = Store::open(&db(r)) {
+        eprintln!("facts (not stops):");
         for c in &st.chunks {
             crate::chunk_scope::warn(&s, r, &c.uid, true);
-            print_drift(&s, r, &c.uid);
+            if resumed {
+                print_drift(&s, r, &c.uid);
+            }
         }
     }
     // e3 scoped board default: this plan's open rows, plus colliding chunks.
@@ -245,13 +253,11 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     Ok(())
 }
 
-/// Start-time drift: what `origin/HEAD` did past this run's base, and closed rows
-/// bearing on it — the same facts `chunk status` shows, fail-open and silent when
-/// there is nothing (a fresh base usually means nothing moved yet; the agent
-/// re-checks with `chunk status` before the first edit and mid-run).
+/// Start-time drift on a resume: the same facts `chunk status` shows, fail-open and
+/// silent when there is nothing. A fresh start prints no drift (no earlier run).
 fn print_drift(s: &Store, r: &Repo, uid: &str) {
     let line = crate::chunk_drift::of(s, r, uid)
-        .and_then(|m| m.line())
+        .and_then(|m| m.line_start())
         .unwrap_or_default()
         .replace("{uid}", uid);
     if !line.is_empty() {

@@ -45,7 +45,7 @@ impl Moved {
     }
 
     /// One line for `chunk done` (read it before done ends the run: drift needs a live run);
-    /// None = nothing moved (silent).
+    /// None = nothing moved (silent). Done keeps this wording; start uses `line_start`.
     pub(crate) fn line(&self) -> Option<String> {
         (self.n() > 0).then(|| {
             format!(
@@ -57,11 +57,32 @@ impl Moved {
         })
     }
 
+    /// One line for `chunk start` on a resume (a fresh start has no earlier run, so it
+    /// prints no drift): the same facts as `line`, said as facts. Done keeps `line`.
+    pub(crate) fn line_start(&self) -> Option<String> {
+        (self.n() > 0).then(|| {
+            format!(
+                "fact: {} commit(s) on main touch this chunk's files, {} closed row(s) bear on it{} — `fael chunk status {{uid}}` lists them\n",
+                self.commits.len(),
+                self.closed.len(),
+                self.age()
+            ) + &self.next_start()
+        })
+    }
+
     /// The commands to act on it — only when a commit touches the files; facts, not a verdict.
     fn next(&self) -> String {
         match self.commits.is_empty() {
             true => String::new(),
             false => "  to take it in: `git rebase origin/main`; to tell the next agent: `fael chunk note {uid} \"<text>\"`\n".into(),
+        }
+    }
+
+    /// Start copy of `next`: fact plus the commands. Done keeps `next`.
+    fn next_start(&self) -> String {
+        match self.commits.is_empty() {
+            true => String::new(),
+            false => "  fact: main moved — to include it: `git rebase origin/main`; to tell the next agent: `fael chunk note {uid} \"<text>\"`\n".into(),
         }
     }
 
