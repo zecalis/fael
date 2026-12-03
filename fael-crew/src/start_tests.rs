@@ -319,43 +319,26 @@ fn a_live_run_of_another_session_in_the_same_worktree_refuses() {
     assert_eq!(st.orphaned.len(), 1);
 }
 
-/// A gone upstream refuses any start, owned branch or not (decision 01M8Y1CM): the run's
-/// commits could not ship from it. `--force --because` still takes it.
+/// start-begins: the store never refuses a gone upstream — `chunk start` cuts an
+/// owned branch from the base before the run row, so the checkout it records is
+/// already its own. A direct store start records the given branch as is.
 #[test]
-fn a_gone_branch_refuses_with_no_other_chunk_on_it() {
+fn a_gone_branch_no_longer_refuses_at_the_store() {
     let mut s = Store::open_in_memory().unwrap();
     let a = add(&mut s, "a", Some("a"));
     let gone = Start {
         here_branch_gone: true,
         ..Start::default()
     };
-    let e = s.start(&a, &gone, &here_on("/w", "chore/old")).unwrap_err();
-    assert!(
-        e.contains("branch chore/old in /w has a gone upstream"),
-        "{e}"
-    );
-    assert!(
-        e.contains("git fetch --prune && git switch -c <name> origin/main"),
-        "{e}"
-    );
-    assert!(!e.contains("another chunk's branch"), "{e}");
-    let forced = Start {
-        force: true,
-        because: Some("follow-up commit on purpose".into()),
-        ..gone
-    };
-    let st = s.start(&a, &forced, &here_on("/w", "chore/old")).unwrap();
-    assert!(
-        st.forced.iter().any(|f| f.contains("gone upstream")),
-        "{:?}",
-        st.forced
-    );
+    let st = s.start(&a, &gone, &here_on("/w", "chore/old")).unwrap();
+    assert!(!st.resumed);
+    assert_eq!(live(&s, &a), 1);
 }
 
-/// A gone upstream only changes the retry line when the branch is the whole refusal: a live
-/// run in the worktree still clashes on a new branch, so "another worktree" stays named.
+/// The live seat is the only refusal: a gone flag never hides it, and the store
+/// no longer refuses gone branches at all (the CLI cuts before the run row).
 #[test]
-fn a_gone_branch_hint_never_hides_the_live_run_refusal() {
+fn a_gone_flag_never_hides_the_live_run_refusal() {
     let mut s = Store::open_in_memory().unwrap();
     let a = scoped(&mut s, "a", "src/a.rs");
     let b = scoped(&mut s, "b", "docs/");
@@ -549,6 +532,28 @@ fn start_resume_same_session_reuses_live_r() {
             && second.render_short().len() < second.render(false, false).len(),
         "short unless --full"
     );
+}
+
+/// start-begins: same-session retry from another checkout fails with the recorded
+/// seat and no mutation — never cuts first with stale run data.
+#[test]
+fn start_resume_from_another_checkout_fails_with_the_recorded_seat() {
+    let mut s = Store::open_in_memory().unwrap();
+    let c = add(&mut s, "c", Some("brief"));
+    let o = Start {
+        session: Some("s1".into()),
+        ..Start::default()
+    };
+    let first = s.start(&c, &o, &here_on("/w", "b1")).unwrap();
+    let e = s.start(&c, &o, &here_on("/w", "b2")).unwrap_err();
+    assert!(
+        e.contains(&first.run) && e.contains("/w") && e.contains("b1"),
+        "recorded run/worktree/branch: {e}"
+    );
+    assert!(!e.contains("--run"), "no new run: {e}");
+    assert_eq!(live(&s, &c), 1, "no new run row");
+    let e = s.start(&c, &o, &here_on("/other", "b1")).unwrap_err();
+    assert!(e.contains("/w") && e.contains(&first.run), "{e}");
 }
 
 /// c5: `--on data` shape-checks before record — no `--until` rejects and writes
@@ -767,10 +772,11 @@ fn a_stack_without_an_ancestor_read_is_rejected() {
 }
 
 /// The branch is a seat too (issue 01M7CRGP): the worktree still sits on another
-/// chunk's latest run branch after its run ended — a start there would land its
-/// edits on that chunk's branch, so it refuses with a way out, no branch rule.
+/// start-begins: the store never refuses another chunk's run branch — the CLI
+/// cuts an owned branch before the run row. A direct store start records the
+/// given branch as is; the same chunk resumes there fine.
 #[test]
-fn a_start_on_another_chunks_run_branch_is_refused() {
+fn a_start_on_another_chunks_run_branch_no_longer_refuses_at_the_store() {
     let mut s = Store::open_in_memory().unwrap();
     let a = add(&mut s, "a", Some("a"));
     let b = add(&mut s, "b", Some("b"));
@@ -780,23 +786,11 @@ fn a_start_on_another_chunks_run_branch_is_refused() {
         .run;
     s.run_end(&r, None, NOW).unwrap();
     assert_eq!(state(&s, &a), "running", "run end keeps the state");
-    // the run ended but the checkout still sits on a's branch: refused
-    let e = s
-        .start(&b, &Start::default(), &here_on("/w", "b"))
-        .unwrap_err();
-    assert!(e.contains("branch b") && e.contains(&a), "{e}");
-    assert!(e.contains("git switch -c"), "{e}");
-    assert!(!e.contains("origin/main"), "{e}");
-    // a gone upstream (merged PR): the refusal names the whole retry once
-    let gone = Start {
-        here_branch_gone: true,
-        ..Start::default()
-    };
-    let e = s.start(&b, &gone, &here_on("/w", "b")).unwrap_err();
-    assert!(
-        e.contains("git fetch --prune && git switch -c <name> origin/main"),
-        "{e}"
-    );
+    // the run ended but the checkout still sits on a's branch: the store records
+    // it as is — the CLI would have cut first, so no refuse here.
+    let st = s.start(&b, &Start::default(), &here_on("/w", "b")).unwrap();
+    assert!(!st.resumed);
+    assert_eq!(live(&s, &b), 1);
     // the same chunk resumes there fine; --force takes the seat with a receipt
     s.start(&a, &Start::default(), &here_on("/w", "b")).unwrap();
     let forced = Start {
@@ -806,7 +800,7 @@ fn a_start_on_another_chunks_run_branch_is_refused() {
     };
     let st = s.start(&b, &forced, &here_on("/w", "b")).unwrap();
     assert!(
-        st.forced.iter().any(|f| f.contains("branch b")),
+        st.forced.iter().any(|f| f.contains("by --force")),
         "{:?}",
         st.forced
     );

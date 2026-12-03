@@ -36,6 +36,16 @@ fn worktrees(names: &[&str]) -> Vec<PathBuf> {
     std::fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
     git(&main, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    // a resolvable origin/HEAD for fresh-start cuts (fetch fail-open, cached ref used)
+    git(&main, &["update-ref", "refs/remotes/origin/main", "main"]);
+    git(
+        &main,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
     names
         .iter()
         .map(|n| {

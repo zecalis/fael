@@ -87,6 +87,8 @@ pub(crate) fn show(a: &Args, r: &Repo, key: &str) -> Result<ExitCode, String> {
             orphaned: vec![],
             resumed: false,
             forced: vec![],
+            worktree: None,
+            branch: None,
         };
         print!("{}", st.plan_sections());
     }

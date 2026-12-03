@@ -52,9 +52,9 @@ fn brief_text(s: &Store, uid: &str) -> String {
     Started {
         run: "R".into(),
         chunks: vec![s.show(uid).unwrap()],
-        orphaned: vec![],
-        resumed: false,
-        forced: vec![],
+        worktree: Some("/w".into()),
+        branch: Some("b".into()),
+        ..Default::default()
     }
     .text()
 }

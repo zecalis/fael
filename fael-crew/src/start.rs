@@ -9,13 +9,14 @@ use super::State;
 use super::agent::unwait;
 use super::chunk::{Here, Row, end_live, row, set, tx};
 use super::holder::{
-    branch_in_worktree, end_caller_seat, end_here, holder, holder_detail, holder_worktree,
-    live_in_worktree, members, ready_paired, stalled_since,
+    end_caller_seat, end_here, holder, holder_worktree, live_in_worktree, members, ready_paired,
+    stalled_since,
 };
 use super::joint::{self, Joint};
 use super::ready::Ready;
 use super::section::Row as Section;
 use super::start_brief::brief;
+use super::start_seat::reuse_live;
 use super::store::{Store, err};
 use rusqlite::{OptionalExtension, Transaction, params};
 
@@ -126,7 +127,7 @@ pub struct Prev {
     pub last_seen: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Started {
     pub run: String,
     pub chunks: Vec<Brief>,
@@ -140,9 +141,13 @@ pub struct Started {
     /// (`started by --force past … — because …`): the CLI prints it after
     /// the brief (issue 01M6CZ0K). Empty = a start that forced nothing.
     pub forced: Vec<String>,
+    /// The run's effective seat: where its edits land. Pair joins the partner's.
+    pub worktree: Option<String>,
+    /// The run's branch (None = detached or `--no-worktree`).
+    pub branch: Option<String>,
 }
 
-fn prev(tx: &Transaction, id: i64) -> Result<Option<Prev>, String> {
+pub(super) fn prev(tx: &Transaction, id: i64) -> Result<Option<Prev>, String> {
     tx.query_row(
         "SELECT start, client, session, worktree, branch, started, last_seen
          FROM run WHERE chunk = ?1 ORDER BY id DESC LIMIT 1",
@@ -178,59 +183,6 @@ fn check_fresh(tx: &Transaction, run: &str, uid: &str) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-/// A retry from the session holding the chunk: the live brief again, not a
-/// takeover. `None` = another session holds it (or none does) — the caller
-/// runs the usual held/blocked checks.
-fn reuse_live(
-    tx: &Transaction,
-    first: &super::chunk::Row,
-    ms: &[String],
-    session: Option<&str>,
-    stale: &str,
-) -> Result<Option<Started>, String> {
-    let Some(session) = session else {
-        return Ok(None);
-    };
-    if first.state != State::Running {
-        return Ok(None);
-    }
-    let Some((live, held)) = holder_detail(tx, first.id)? else {
-        return Ok(None);
-    };
-    if held.as_deref() != Some(session) {
-        return Ok(None);
-    }
-    let same = ms.iter().all(|m| {
-        row(tx, m).is_ok_and(|r| {
-            r.state != State::Running
-                || tx
-                    .query_row(
-                        "SELECT start FROM run WHERE chunk = ?1 AND ended IS NULL ORDER BY id DESC LIMIT 1",
-                        [r.id],
-                        |q| q.get::<_, String>(0),
-                    )
-                    .is_ok_and(|s| s == live)
-        })
-    });
-    if !same {
-        return Ok(None);
-    }
-    let mut chunks = Vec::new();
-    for m in ms {
-        let r = row(tx, m)?;
-        let mut b = brief(tx, r.id, 1, Some(&live), stale)?;
-        b.resume = prev(tx, r.id)?;
-        chunks.push(b);
-    }
-    Ok(Some(Started {
-        run: live,
-        chunks,
-        orphaned: Vec::new(),
-        resumed: true,
-        forced: Vec::new(),
-    }))
 }
 
 /// The event text of a start past an unmet after (`--force --because` only);
@@ -382,16 +334,14 @@ fn end_seats(
     Ok(orphaned)
 }
 
-/// The one refusal left of the old overlap gate (issue 01M6KHWF): another live, non-stalled run
-/// in the worktree this start sits in (or leaves, for a pair), from a different known session —
-/// two agents there overwrite each other's files. Plus the branch seat (issue 01M7CRGP): the
-/// caller's checkout still sits on another chunk's latest run branch — its run ended, so the
-/// worktree seat is free, but edits would land on that chunk's branch. A pair joins the
-/// partner's branch on purpose, so it skips the branch seat. A branch whose upstream is gone
-/// refuses for any chunk (decision 01M8Y1CM): its PR is over, the run's commits could not ship.
-/// The caller's own session never refuses itself,
-/// and an unknown session (either side) never refuses: a wrong refusal is the cost to avoid. A stalled run is no refusal: `end_seats` ends it as before. Overlap of
-/// declared scopes never refuses. `--force --because` takes the seat; returns that receipt.
+/// One worktree is one live seat: another live, non-stalled run here from a
+/// different known session refuses the start (`--force --because` takes it).
+/// Branch ownership and gone upstreams never refuse here — `chunk start` cuts
+/// an owned branch from the base before the run row, so the checkout it
+/// records is already its own. The caller's own session never refuses itself,
+/// and an unknown session (either side) never refuses. A stalled run is no
+/// refusal: `end_seats` ends it as before. Overlap of declared scopes never
+/// refuses. `--force --because` takes the seat; returns that receipt.
 fn seat_taken(
     tx: &Transaction,
     uid: &str,
@@ -399,7 +349,6 @@ fn seat_taken(
     worktrees: &[Option<&str>],
     ms: &[String],
     o: &Start,
-    here_branch: Option<&str>,
 ) -> Result<Option<String>, String> {
     let except = seat.map(|p| p.run.as_str());
     let mut told = Vec::new();
@@ -411,23 +360,6 @@ fn seat_taken(
             }
         }
     }
-    // the branch seat (issue 01M7CRGP): another chunk's latest run branch checked out
-    // here — its run ended, so the seat above is free, but the edits would land there
-    if seat.is_none()
-        && let (Some(w), Some(b)) = (worktrees.first().copied().flatten(), here_branch)
-    {
-        for (other, run) in branch_in_worktree(tx, w, b, ms)? {
-            let t = format!("branch {b} in {w} is chunk {other}'s run {run} branch");
-            if !told.contains(&t) {
-                told.push(t);
-            }
-        }
-        // any chunk, owned or not (decision 01M8Y1CM): a gone upstream's PR merged or
-        // closed, so this run's commits could not ship from it
-        if o.here_branch_gone {
-            told.push(format!("branch {b} in {w} has a gone upstream"));
-        }
-    }
     if told.is_empty() {
         return Ok(None);
     }
@@ -436,19 +368,8 @@ fn seat_taken(
         let force = format!(
             "or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
         );
-        // only branch entries and one is gone: a fresh branch from origin/main clears them all
-        if o.here_branch_gone && told.split("; ").all(|t| t.starts_with("branch ")) {
-            return Err(format!(
-                "rejected: chunk {uid} cannot start here — {told}; its PR merged or closed, so commits here cannot ship — run `git fetch --prune && git switch -c <name> origin/main`, then start again, {force}"
-            ));
-        }
-        // a gone branch is a stale base too: the new branch starts from origin/main
-        let cut = match o.here_branch_gone {
-            true => "git fetch --prune && git switch -c <name> origin/main",
-            false => "git switch -c <name>",
-        };
         return Err(format!(
-            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — cut your own branch (`{cut}`), start from another worktree, {force}"
+            "rejected: chunk {uid} cannot start here — {told}; your edits would overwrite a live agent's files — start from another worktree, {force}"
         ));
     }
     let because = need_because(o, uid)?;
@@ -663,7 +584,8 @@ impl Store {
         // a retry from the session that already holds it is success, not a
         // takeover: the brief header names the live R, so re-running start in
         // the same session must print that brief, never demand `--force`.
-        if let Some(reused) = reuse_live(&tx, &first, &ms, o.session.as_deref(), &o.stale)? {
+        // A checkout that moved fails with the recorded seat and no mutation.
+        if let Some(reused) = reuse_live(&tx, &first, &ms, o.session.as_deref(), &o.stale, here)? {
             tx.commit().map_err(err)?;
             return Ok(reused);
         }
@@ -692,7 +614,7 @@ impl Store {
             .iter()
             .map(joint::Partner::text)
             .reduce(|a, b| format!("{a}; {b}"));
-        let seat_forced = seat_taken(&tx, uid, seat, &[caller_wt, wt], &ms, o, here.branch)?;
+        let seat_forced = seat_taken(&tx, uid, seat, &[caller_wt, wt], &ms, o)?;
         let (claim, forced) = claim_members(
             &tx,
             &ms,
@@ -723,6 +645,8 @@ impl Store {
             orphaned,
             resumed: false,
             forced,
+            worktree: wt.map(String::from),
+            branch,
         })
     }
 }
