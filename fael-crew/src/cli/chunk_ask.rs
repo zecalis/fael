@@ -59,6 +59,7 @@ pub(crate) fn add_wait(
         with: Vec::new(),
         joint: None,
         stack_contains: Vec::new(),
+        here_branch_gone: false,
     };
     let here = || Here {
         worktree: wt,
