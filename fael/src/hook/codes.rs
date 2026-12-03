@@ -20,6 +20,11 @@ const REJECTS: &[(&str, &str)] = &[
     ("is held by run", "held"),
     // another live run in this worktree (issue 01M6KHWF): the same family, someone holds the seat
     ("cannot start here —", "held"),
+    // start-begins branch preparation (fael-crew cli/chunk_branch.rs): the seat
+    // could not be cut past, or no base resolves to cut from
+    ("cannot cut ", "held"),
+    ("cannot switch to", "held"),
+    ("cannot resolve base", "no_branch"),
     // chunk done refusals (fael-crew chunk.rs / cli/chunk_run.rs): apart from the state move
     // they once shared `chunk_state` with (note 01M89MGT) — a newer run or another
     // worktree holds the seat; a linked issue is still open

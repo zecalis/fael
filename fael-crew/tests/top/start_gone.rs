@@ -1,6 +1,5 @@
-//! `chunk start` on a branch whose upstream is gone (a PR merged or closed, the remote
-//! branch deleted) refuses for any chunk, with the one retry line (decision 01M8Y1CM);
-//! a fresh branch cut from the base starts.
+//! start-begins: `chunk start` on a branch whose upstream is gone cuts its own
+//! branch from `origin/HEAD` and starts there — no refuse, no `--force`.
 
 use std::path::Path;
 use std::process::Command;
@@ -34,16 +33,30 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(ok, "git {args:?}");
 }
 
+fn branch(dir: &Path) -> String {
+    let o = Command::new("git")
+        .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&o.stdout).trim().to_string()
+}
+
 #[test]
-fn a_start_on_a_gone_branch_refuses_and_a_fresh_branch_starts() {
+fn a_start_on_a_gone_branch_cuts_its_own_branch_and_starts() {
     let tmp = std::env::temp_dir().join(format!("fael-start-gone-{}", fael_core::ulid()));
-    let (d, state) = (tmp.join("repo"), tmp.join("state"));
+    let (origin, d, state) = (tmp.join("origin"), tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
+    git(&tmp, &["init", "-q", "--bare", "origin"]);
+    let origin = origin.canonicalize().unwrap();
     let d = d.canonicalize().unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     std::fs::write(d.join("a.txt"), "base").unwrap();
     git(&d, &["add", "a.txt"]);
     git(&d, &["commit", "-qm", "init"]);
+    git(&d, &["remote", "add", "origin", &origin.to_string_lossy()]);
+    git(&d, &["push", "-q", "-u", "origin", "main"]);
+    git(&d, &["remote", "set-head", "origin", "-a"]);
     let o = Command::new(crate::common::fael_bin())
         .args(["chunk", "add", "t", "--brief", "b", "--scope", "a.txt"])
         .current_dir(&d)
@@ -53,24 +66,24 @@ fn a_start_on_a_gone_branch_refuses_and_a_fresh_branch_starts() {
         .unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let uid = String::from_utf8_lossy(&o.stdout).trim().to_string();
-    // no chunk ever ran on chore/old: its PR merged and the remote deleted the branch
+    // its PR merged and the remote branch deleted: the checkout's upstream is gone
     git(&d, &["switch", "-q", "-c", "chore/old"]);
-    git(&d, &["remote", "add", "origin", "/nonexistent"]);
-    git(&d, &["config", "branch.chore/old.remote", "origin"]);
-    git(
-        &d,
-        &["config", "branch.chore/old.merge", "refs/heads/chore/old"],
-    );
-    let (ok, out) = fael(&d, &state, &["chunk", "start", &uid]);
-    assert!(!ok, "{out}");
-    assert!(out.contains("branch chore/old"), "{out}");
-    assert!(
-        out.contains("git fetch --prune && git switch -c <name> origin/main"),
-        "{out}"
-    );
-    // a fresh branch with no upstream is not gone: it starts
+    git(&d, &["push", "-q", "-u", "origin", "chore/old"]);
+    git(&d, &["push", "-q", "origin", "--delete", "chore/old"]);
+    git(&d, &["fetch", "-q", "--prune"]);
+    // a fresh branch with no upstream is not gone: it starts without a cut
     git(&d, &["switch", "-q", "-c", "feat/new", "main"]);
     let (ok, out) = fael(&d, &state, &["chunk", "start", &uid]);
     assert!(ok, "{out}");
+    assert!(out.contains("started"), "{out}");
+    assert_eq!(branch(&d), "feat/new");
+    // back on the gone branch: start cuts its own branch from origin/HEAD
+    git(&d, &["switch", "-q", "chore/old"]);
+    let (ok, out) = fael(&d, &state, &["chunk", "start", &uid, "--session", "S2"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("started"), "{out}");
+    let now = branch(&d);
+    assert_ne!(now, "chore/old", "cut its own branch: {out}");
+    assert!(!now.is_empty() && now != "HEAD", "{out}");
     let _ = std::fs::remove_dir_all(&tmp);
 }

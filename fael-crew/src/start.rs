@@ -13,6 +13,7 @@ use super::holder::{
     live_in_worktree, members, ready_paired, stalled_since,
 };
 use super::joint::{self, Joint};
+use super::lookup::{lookup, no_chunk};
 use super::ready::Ready;
 use super::section::Row as Section;
 use super::start_brief::brief;
@@ -140,6 +141,10 @@ pub struct Started {
     /// (`started by --force past … — because …`): the CLI prints it after
     /// the brief (issue 01M6CZ0K). Empty = a start that forced nothing.
     pub forced: Vec<String>,
+    /// The run's effective seat: where its edits land. Pair joins the partner's.
+    pub worktree: Option<String>,
+    /// The run's branch (None = detached or `--no-worktree`).
+    pub branch: Option<String>,
 }
 
 fn prev(tx: &Transaction, id: i64) -> Result<Option<Prev>, String> {
@@ -264,6 +269,8 @@ fn reuse_live(
         orphaned: Vec::new(),
         resumed: true,
         forced: Vec::new(),
+        worktree: live_wt,
+        branch: live_br,
     }))
 }
 
@@ -416,16 +423,14 @@ fn end_seats(
     Ok(orphaned)
 }
 
-/// The one refusal left of the old overlap gate (issue 01M6KHWF): another live, non-stalled run
-/// in the worktree this start sits in (or leaves, for a pair), from a different known session —
-/// two agents there overwrite each other's files. Plus the branch seat (issue 01M7CRGP): the
-/// caller's checkout still sits on another chunk's latest run branch — its run ended, so the
-/// worktree seat is free, but edits would land on that chunk's branch. A pair joins the
-/// partner's branch on purpose, so it skips the branch seat. A branch whose upstream is gone
-/// refuses for any chunk (decision 01M8Y1CM): its PR is over, the run's commits could not ship.
-/// The caller's own session never refuses itself,
-/// and an unknown session (either side) never refuses: a wrong refusal is the cost to avoid. A stalled run is no refusal: `end_seats` ends it as before. Overlap of
-/// declared scopes never refuses. `--force --because` takes the seat; returns that receipt.
+/// One worktree is one live seat: another live, non-stalled run here from a
+/// different known session refuses the start (`--force --because` takes it).
+/// Branch ownership and gone upstreams never refuse here — `chunk start` cuts
+/// an owned branch from the base before the run row, so the checkout it
+/// records is already its own. The caller's own session never refuses itself,
+/// and an unknown session (either side) never refuses. A stalled run is no
+/// refusal: `end_seats` ends it as before. Overlap of declared scopes never
+/// refuses. `--force --because` takes the seat; returns that receipt.
 fn seat_taken(
     tx: &Transaction,
     uid: &str,
@@ -433,7 +438,6 @@ fn seat_taken(
     worktrees: &[Option<&str>],
     ms: &[String],
     o: &Start,
-    here_branch: Option<&str>,
 ) -> Result<Option<String>, String> {
     let except = seat.map(|p| p.run.as_str());
     let mut told = Vec::new();
@@ -445,23 +449,6 @@ fn seat_taken(
             }
         }
     }
-    // the branch seat (issue 01M7CRGP): another chunk's latest run branch checked out
-    // here — its run ended, so the seat above is free, but the edits would land there
-    if seat.is_none()
-        && let (Some(w), Some(b)) = (worktrees.first().copied().flatten(), here_branch)
-    {
-        for (other, run) in branch_in_worktree(tx, w, b, ms)? {
-            let t = format!("branch {b} in {w} is chunk {other}'s run {run} branch");
-            if !told.contains(&t) {
-                told.push(t);
-            }
-        }
-        // any chunk, owned or not (decision 01M8Y1CM): a gone upstream's PR merged or
-        // closed, so this run's commits could not ship from it
-        if o.here_branch_gone {
-            told.push(format!("branch {b} in {w} has a gone upstream"));
-        }
-    }
     if told.is_empty() {
         return Ok(None);
     }
@@ -470,19 +457,8 @@ fn seat_taken(
         let force = format!(
             "or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
         );
-        // only branch entries and one is gone: a fresh branch from origin/main clears them all
-        if o.here_branch_gone && told.split("; ").all(|t| t.starts_with("branch ")) {
-            return Err(format!(
-                "rejected: chunk {uid} cannot start here — {told}; its PR merged or closed, so commits here cannot ship — run `git fetch --prune && git switch -c <name> origin/main`, then start again, {force}"
-            ));
-        }
-        // a gone branch is a stale base too: the new branch starts from origin/main
-        let cut = match o.here_branch_gone {
-            true => "git fetch --prune && git switch -c <name> origin/main",
-            false => "git switch -c <name>",
-        };
         return Err(format!(
-            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — cut your own branch (`{cut}`), start from another worktree, {force}"
+            "rejected: chunk {uid} cannot start here — {told}; your edits would overwrite a live agent's files — start from another worktree, {force}"
         ));
     }
     let because = need_because(o, uid)?;
@@ -727,7 +703,7 @@ impl Store {
             .iter()
             .map(joint::Partner::text)
             .reduce(|a, b| format!("{a}; {b}"));
-        let seat_forced = seat_taken(&tx, uid, seat, &[caller_wt, wt], &ms, o, here.branch)?;
+        let seat_forced = seat_taken(&tx, uid, seat, &[caller_wt, wt], &ms, o)?;
         let (claim, forced) = claim_members(
             &tx,
             &ms,
@@ -758,7 +734,97 @@ impl Store {
             orphaned,
             resumed: false,
             forced,
+            worktree: wt.map(String::from),
+            branch,
         })
+    }
+
+    /// Another chunk's latest run sitting on `branch` in `worktree`, outside this
+    /// chunk and its pair group — the branch seat the CLI cuts a fresh branch to
+    /// avoid. None = the branch is free (or this chunk's own).
+    pub fn branch_owner(
+        &self,
+        uid: &str,
+        worktree: &str,
+        branch: &str,
+    ) -> Result<Option<(String, String)>, String> {
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        let (id, _, _) = lookup(&tx, uid)?.ok_or_else(|| no_chunk(uid))?;
+        let ms = members(&tx, id)?;
+        Ok(branch_in_worktree(&tx, worktree, branch, &ms)?.pop())
+    }
+
+    /// Live, non-stalled runs of other known sessions in `worktree` — the seat
+    /// refusals a fresh start must not cut a branch past. Empty = no live clash.
+    pub fn live_blockers(
+        &self,
+        uid: &str,
+        worktree: &str,
+        session: Option<&str>,
+        stale: &str,
+    ) -> Result<Vec<(String, String)>, String> {
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        let (id, _, _) = lookup(&tx, uid)?.ok_or_else(|| no_chunk(uid))?;
+        let ms = members(&tx, id)?;
+        live_in_worktree(&tx, worktree, &ms, None, session, stale)
+    }
+
+    /// Same-session resume would succeed: the chunk (and its pair group) is live
+    /// under this session on this checkout. The CLI cuts no branch past it —
+    /// resume keeps the recorded run/branch/base even when the upstream is gone.
+    pub fn is_resume(
+        &self,
+        uid: &str,
+        session: Option<&str>,
+        worktree: &str,
+        branch: Option<&str>,
+    ) -> Result<bool, String> {
+        let Some(session) = session else {
+            return Ok(false);
+        };
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        let (id, _, state) = lookup(&tx, uid)?.ok_or_else(|| no_chunk(uid))?;
+        if state != "running" {
+            return Ok(false);
+        }
+        let Some((live, held)) = holder_detail(&tx, id)? else {
+            return Ok(false);
+        };
+        if held.as_deref() != Some(session) {
+            return Ok(false);
+        }
+        let (live_wt, live_br): (Option<String>, Option<String>) = tx
+            .query_row(
+                "SELECT worktree, branch FROM run WHERE chunk = ?1 AND ended IS NULL ORDER BY id DESC LIMIT 1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(err)?;
+        if live_wt.as_deref() != Some(worktree) {
+            return Ok(false);
+        }
+        if let Some(br) = live_br.as_deref()
+            && branch != Some(br)
+        {
+            return Ok(false);
+        }
+        let ms = members(&tx, id)?;
+        for m in &ms {
+            let (rid, _, rstate) = lookup(&tx, m)?.ok_or_else(|| no_chunk(m))?;
+            if rstate == "running" {
+                let s: Option<String> = tx
+                    .query_row(
+                        "SELECT start FROM run WHERE chunk = ?1 AND ended IS NULL ORDER BY id DESC LIMIT 1",
+                        [rid],
+                        |q| q.get(0),
+                    )
+                    .map_err(err)?;
+                if s.as_deref() != Some(&live) {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
     }
 }
 

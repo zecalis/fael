@@ -48,7 +48,7 @@ fn a_lost_start_prints_no_brief_and_its_run_end_ends_nothing() {
         &["chunk", "start", &u, "--run", "R1", "--client", "claude"],
     );
     assert!(
-        ok && brief.starts_with(&format!("started: run R1 · {u} — do the work now.")),
+        ok && brief.starts_with(&format!("started: run R1 · {u} on main in ")),
         "{brief}"
     );
     assert!(brief.contains("fael run R1 · 1 chunk\n"), "{brief}");
