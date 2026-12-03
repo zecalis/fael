@@ -551,6 +551,28 @@ fn start_resume_same_session_reuses_live_r() {
     );
 }
 
+/// start-begins: same-session retry from another checkout fails with the recorded
+/// seat and no mutation — never cuts first with stale run data.
+#[test]
+fn start_resume_from_another_checkout_fails_with_the_recorded_seat() {
+    let mut s = Store::open_in_memory().unwrap();
+    let c = add(&mut s, "c", Some("brief"));
+    let o = Start {
+        session: Some("s1".into()),
+        ..Start::default()
+    };
+    let first = s.start(&c, &o, &here_on("/w", "b1")).unwrap();
+    let e = s.start(&c, &o, &here_on("/w", "b2")).unwrap_err();
+    assert!(
+        e.contains(&first.run) && e.contains("/w") && e.contains("b1"),
+        "recorded run/worktree/branch: {e}"
+    );
+    assert!(!e.contains("--run"), "no new run: {e}");
+    assert_eq!(live(&s, &c), 1, "no new run row");
+    let e = s.start(&c, &o, &here_on("/other", "b1")).unwrap_err();
+    assert!(e.contains("/w") && e.contains(&first.run), "{e}");
+}
+
 /// c5: `--on data` shape-checks before record — no `--until` rejects and writes
 /// nothing, so the hint prints only on valid shape.
 #[test]
