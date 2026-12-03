@@ -427,7 +427,7 @@ fn seat_taken(
     let told = told.join("; ");
     if !o.force {
         // a gone upstream: the old branch is finished, so name the whole retry once
-        let cut = if o.here_branch_gone {
+        let cut = if o.here_branch_gone && told.split("; ").all(|t| t.starts_with("branch ")) {
             "that branch's upstream is gone (its PR merged or closed) — run `git fetch --prune && git switch -c <name> origin/main`, then start again"
         } else {
             "cut your own branch (`git switch -c <name>`), start from another worktree"
