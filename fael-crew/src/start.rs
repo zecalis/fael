@@ -50,6 +50,9 @@ pub struct Start {
     /// `--with` order — true when the caller's HEAD already contains that partner's live
     /// branch tip. The store enforces it; the CLI computes it (pure DB logic stays testable).
     pub stack_contains: Vec<bool>,
+    /// the CLI's read of the caller's branch: its upstream is `[gone]` (a PR merged or closed,
+    /// the remote branch deleted). Only shapes the branch-seat refusal's retry line.
+    pub here_branch_gone: bool,
 }
 
 /// One claimed chunk, with what its brief needs.
@@ -423,8 +426,14 @@ fn seat_taken(
     }
     let told = told.join("; ");
     if !o.force {
+        // a gone upstream: the old branch is finished, so name the whole retry once
+        let cut = if o.here_branch_gone {
+            "that branch's upstream is gone (its PR merged or closed) — run `git fetch --prune && git switch -c <name> origin/main`, then start again"
+        } else {
+            "cut your own branch (`git switch -c <name>`), start from another worktree"
+        };
         return Err(format!(
-            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — cut your own branch (`git switch -c <name>`), start from another worktree, or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
+            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — {cut}, or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
         ));
     }
     let because = need_because(o, uid)?;

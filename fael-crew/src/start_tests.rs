@@ -733,6 +733,17 @@ fn a_start_on_another_chunks_run_branch_is_refused() {
         .unwrap_err();
     assert!(e.contains("branch b") && e.contains(&a), "{e}");
     assert!(e.contains("git switch -c"), "{e}");
+    assert!(!e.contains("origin/main"), "{e}");
+    // a gone upstream (merged PR): the refusal names the whole retry once
+    let gone = Start {
+        here_branch_gone: true,
+        ..Start::default()
+    };
+    let e = s.start(&b, &gone, &here_on("/w", "b")).unwrap_err();
+    assert!(
+        e.contains("git fetch --prune && git switch -c <name> origin/main"),
+        "{e}"
+    );
     // the same chunk resumes there fine; --force takes the seat with a receipt
     s.start(&a, &Start::default(), &here_on("/w", "b")).unwrap();
     let forced = Start {

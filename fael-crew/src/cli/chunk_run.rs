@@ -12,6 +12,14 @@ use std::path::Path;
 /// `--as stack`: per `--with` partner, whether the caller's HEAD already contains the
 /// partner's live branch tip (`merge-base --is-ancestor`). The store enforces the
 /// result; this only reads git, never the clash gate.
+/// The branch's upstream is `[gone]`: its remote branch was deleted (a PR merged or closed).
+/// Only shapes the seat refusal's retry line; a fresh branch cut from `origin/main` is not gone.
+fn upstream_gone(root: &std::path::Path, branch: &str) -> bool {
+    let r = format!("refs/heads/{branch}");
+    crate::git(root, &["for-each-ref", "--format=%(upstream:track)", &r]).as_deref()
+        == Some("[gone]")
+}
+
 fn stack_contains(
     store: &Store,
     r: &Repo,
@@ -142,6 +150,7 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
             .map(|m| fael_crew::Joint::parse(&m))
             .transpose()?,
         stack_contains: Vec::new(),
+        here_branch_gone: here.branch.is_some_and(|b| upstream_gone(&r.root, b)),
     };
     let mut store = Store::open(&db(r))?;
     // `--as stack` is cut from the partner's branch: HEAD must already contain its tip
