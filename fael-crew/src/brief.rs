@@ -221,11 +221,28 @@ impl Started {
         self.render(true, true)
     }
 
+    /// First line of a successful start: the agent does the work now. A resume
+    /// names `resumed`, a fresh start names `started`; failures never print it.
+    pub fn begin_line(&self) -> String {
+        let uid = self
+            .chunks
+            .first()
+            .map(|c| c.uid.as_str())
+            .unwrap_or("<uid>");
+        let verb = if self.resumed { "resumed" } else { "started" };
+        format!(
+            "{verb}: run {} · {uid} — do the work now. If something blocks Done, record it with fael chunk wait {uid} --on owner \"<question>\".",
+            self.run
+        )
+    }
+
     /// `full` = plan sections §1–4 and the index of the rest; `rules_full` = the chunk rules
     /// whole, else one pointer line (the session already read them). Lean puts the
     /// hand-off of the chunk(s) this one is after before the TLDR.
     pub fn render(&self, full: bool, rules_full: bool) -> String {
         let mut o = String::new();
+        o.push_str(&self.begin_line());
+        o.push('\n');
         let n = self.chunks.len();
         let what = if n == 1 {
             "1 chunk".to_string()
@@ -333,6 +350,8 @@ impl Started {
     /// hand-offs stay in the first brief; full returns with `--full`.
     pub fn render_short(&self) -> String {
         let mut o = String::new();
+        o.push_str(&self.begin_line());
+        o.push('\n');
         let n = self.chunks.len();
         let what = if n == 1 {
             "1 chunk".to_string()

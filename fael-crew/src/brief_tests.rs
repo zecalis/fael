@@ -61,7 +61,11 @@ fn the_brief_prints_the_plan_sections_once() {
         forced: vec![],
     };
     let t = st.text();
-    assert!(t.starts_with("fael run R · 2 paired chunks\n"), "{t}");
+    assert!(
+        t.starts_with("started: run R · A — do the work now."),
+        "{t}"
+    );
+    assert!(t.contains("\nfael run R · 2 paired chunks\n"), "{t}");
     assert!(t.contains("\n# 1 — title A (A)\n"), "{t}");
     for keep in [
         "<!-- plan x -->\n\n## 1. Goal\n> section 1 · updated 2026-10-12\n\nship it\n",
@@ -392,7 +396,7 @@ fn the_default_brief_is_handoff_and_tldr_with_rules_once() {
     assert_eq!(st.text(), st.render(true, true));
 }
 
-/// c5 precedence: resumed short renders run → TLDR → resume → notes →
+/// c5 precedence: resumed short renders begin → run → TLDR → resume → notes →
 /// `--full` pointer only. Sections, hand-offs and held rows stay in the
 /// first brief — suppression by the session invariant, never by rank;
 /// notes and owner answers filed since the first brief print here.
@@ -416,6 +420,10 @@ fn start_resume_short_orders_run_tldr_resume_pointer() {
         forced: vec![],
     };
     let short = st.render_short();
+    assert!(
+        short.starts_with("resumed: run R · A — do the work now."),
+        "{short}"
+    );
     let (run, tldr, resume, ptr) = (
         short.find("fael run R"),
         short.find("TLDR:"),
@@ -424,7 +432,7 @@ fn start_resume_short_orders_run_tldr_resume_pointer() {
     );
     assert!(
         run < tldr && tldr < resume && resume < ptr,
-        "run → TLDR → resume → pointer: {short}"
+        "begin → run → TLDR → resume → pointer: {short}"
     );
     for gone in [
         "## 1. Goal",

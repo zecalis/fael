@@ -104,6 +104,14 @@ fn say_start_notes(st: &fael_crew::Started, here: &Here) {
     }
 }
 
+/// The begin line without duplication: `render`/`render_short` start with it for
+/// library users, so the CLI prints it once, then notes, then the rest.
+fn without_begin<'a>(out: &'a str, begin: &str) -> &'a str {
+    out.strip_prefix(begin)
+        .and_then(|r| r.strip_prefix('\n'))
+        .unwrap_or(out)
+}
+
 /// `fael chunk start <uid>`: claim it, bind the caller's session, print the brief.
 pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), String> {
     a.only(
@@ -177,15 +185,24 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     resolve_issue_rows(r, &mut st);
     resolve_cited_rows(r, &mut st);
     crate::chunk_landed::resolve(r, &mut st);
+    // begin first: the agent does the work now; notes follow before the brief.
+    let begin = st.begin_line();
+    println!("{begin}");
     say_start_notes(&st, here);
     // c5: same-session retry returns the live R short — sections, answers, notes,
     // hand-offs and held rows stay in the first brief (session invariant); --full
     // reprints the whole brief from lifecycle truth (crew.db run + plan sections).
     if st.resumed && !a.has("full") {
-        print!("{}", st.render_short());
+        print!("{}", without_begin(&st.render_short(), &begin));
         return Ok(());
     }
-    print!("{}", st.render(a.has("full"), a.has("full") || !rules_seen));
+    print!(
+        "{}",
+        without_begin(
+            &st.render(a.has("full"), a.has("full") || !rules_seen),
+            &begin
+        )
+    );
     for f in &st.forced {
         println!("forced: {f}");
     }

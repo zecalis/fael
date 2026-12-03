@@ -1,3 +1,4 @@
+started: run <RUN> · <CHUNK-B> — do the work now. If something blocks Done, record it with fael chunk wait <CHUNK-B> --on owner "<question>".
 fael run <RUN> · 1 chunk
 
 # Fix (<CHUNK-B>)
