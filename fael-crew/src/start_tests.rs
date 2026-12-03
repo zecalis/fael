@@ -319,6 +319,39 @@ fn a_live_run_of_another_session_in_the_same_worktree_refuses() {
     assert_eq!(st.orphaned.len(), 1);
 }
 
+/// A gone upstream refuses any start, owned branch or not (decision 01M8Y1CM): the run's
+/// commits could not ship from it. `--force --because` still takes it.
+#[test]
+fn a_gone_branch_refuses_with_no_other_chunk_on_it() {
+    let mut s = Store::open_in_memory().unwrap();
+    let a = add(&mut s, "a", Some("a"));
+    let gone = Start {
+        here_branch_gone: true,
+        ..Start::default()
+    };
+    let e = s.start(&a, &gone, &here_on("/w", "chore/old")).unwrap_err();
+    assert!(
+        e.contains("branch chore/old in /w has a gone upstream"),
+        "{e}"
+    );
+    assert!(
+        e.contains("git fetch --prune && git switch -c <name> origin/main"),
+        "{e}"
+    );
+    assert!(!e.contains("another chunk's branch"), "{e}");
+    let forced = Start {
+        force: true,
+        because: Some("follow-up commit on purpose".into()),
+        ..gone
+    };
+    let st = s.start(&a, &forced, &here_on("/w", "chore/old")).unwrap();
+    assert!(
+        st.forced.iter().any(|f| f.contains("gone upstream")),
+        "{:?}",
+        st.forced
+    );
+}
+
 /// A gone upstream only changes the retry line when the branch is the whole refusal: a live
 /// run in the worktree still clashes on a new branch, so "another worktree" stays named.
 #[test]
@@ -334,7 +367,7 @@ fn a_gone_branch_hint_never_hides_the_live_run_refusal() {
     };
     let e = s.start(&b, &gone, &here("/w1")).unwrap_err();
     assert!(
-        e.contains("another worktree") && !e.contains("origin/main"),
+        e.contains("another worktree") && !e.contains("its PR merged or closed"),
         "{e}"
     );
 }

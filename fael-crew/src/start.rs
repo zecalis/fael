@@ -387,7 +387,9 @@ fn end_seats(
 /// two agents there overwrite each other's files. Plus the branch seat (issue 01M7CRGP): the
 /// caller's checkout still sits on another chunk's latest run branch — its run ended, so the
 /// worktree seat is free, but edits would land on that chunk's branch. A pair joins the
-/// partner's branch on purpose, so it skips the branch seat. The caller's own session never refuses itself,
+/// partner's branch on purpose, so it skips the branch seat. A branch whose upstream is gone
+/// refuses for any chunk (decision 01M8Y1CM): its PR is over, the run's commits could not ship.
+/// The caller's own session never refuses itself,
 /// and an unknown session (either side) never refuses: a wrong refusal is the cost to avoid. A stalled run is no refusal: `end_seats` ends it as before. Overlap of
 /// declared scopes never refuses. `--force --because` takes the seat; returns that receipt.
 fn seat_taken(
@@ -420,20 +422,33 @@ fn seat_taken(
                 told.push(t);
             }
         }
+        // any chunk, owned or not (decision 01M8Y1CM): a gone upstream's PR merged or
+        // closed, so this run's commits could not ship from it
+        if o.here_branch_gone {
+            told.push(format!("branch {b} in {w} has a gone upstream"));
+        }
     }
     if told.is_empty() {
         return Ok(None);
     }
     let told = told.join("; ");
     if !o.force {
-        // a gone upstream: the old branch is finished, so name the whole retry once
-        let cut = if o.here_branch_gone && told.split("; ").all(|t| t.starts_with("branch ")) {
-            "that branch's upstream is gone (its PR merged or closed) — run `git fetch --prune && git switch -c <name> origin/main`, then start again"
-        } else {
-            "cut your own branch (`git switch -c <name>`), start from another worktree"
+        let force = format!(
+            "or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
+        );
+        // only branch entries and one is gone: a fresh branch from origin/main clears them all
+        if o.here_branch_gone && told.split("; ").all(|t| t.starts_with("branch ")) {
+            return Err(format!(
+                "rejected: chunk {uid} cannot start here — {told}; its PR merged or closed, so commits here cannot ship — run `git fetch --prune && git switch -c <name> origin/main`, then start again, {force}"
+            ));
+        }
+        // a gone branch is a stale base too: the new branch starts from origin/main
+        let cut = match o.here_branch_gone {
+            true => "git fetch --prune && git switch -c <name> origin/main",
+            false => "git switch -c <name>",
         };
         return Err(format!(
-            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — {cut}, or try `fael chunk start {uid} --force --because \"<what you will avoid>\"` to take the seat"
+            "rejected: chunk {uid} cannot start here — {told}; your edits would land on another chunk's branch or overwrite a live agent's files — cut your own branch (`{cut}`), start from another worktree, {force}"
         ));
     }
     let because = need_because(o, uid)?;
