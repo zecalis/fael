@@ -36,8 +36,7 @@ boring-reliable, no daemon, never blocks an edit. **fael crew** is the owner's l
 into chunks (`fael plan|chunk|board`, hidden from default help, plan `cli-tiers`), the board app,
 and the lead and content skills; each chunk's brief, area (dev or marketing), size, model hint and
 state live in the SQLite store, and an agent starts, waits on the owner and finishes a chunk
-through `fael chunk start|wait|done`. Core never depends on fael crew; fael crew reads core through
-`fael board --json`. The fael crew code is the `fael-crew` workspace crate (it depends on `fael-core`, never the
+through `fael chunk start|wait|done`. Core never depends on fael crew and never reads crew.db: hooks and stats read only the fael-owned work.json/runs.jsonl contracts (plan crew-v2 §5a/5b). fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store (crew.db). The fael crew code is the `fael-crew` workspace crate (it depends on `fael-core`, never the
 other way) and ships a `fael-crew` binary: `fael plan|chunk|board|sweep|run` exec it with the
 same argv (`FAEL_BIN` names `fael` for the way back), so the typed commands never change. `fael` itself
 does not link `fael-crew` and hooks never run it; the two things fael crew needs from the ledger's own binary
