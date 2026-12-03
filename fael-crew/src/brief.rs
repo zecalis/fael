@@ -223,24 +223,17 @@ impl Started {
         self.render(true, true)
     }
 
-    /// First line of a successful start: the agent does the work now. A resume
-    /// names `resumed`, a fresh start names `started`; failures never print it.
-    /// Names the run's effective seat (branch/worktree) so the agent sees where
-    /// its edits land; pair joins the partner's seat.
+    /// First line of a successful start (run, seat, what now). Failures never print it.
     pub fn begin_line(&self) -> String {
-        let uid = self
-            .chunks
-            .first()
-            .map(|c| c.uid.as_str())
-            .unwrap_or("<uid>");
+        let c = self.chunks.first().map_or("<uid>", |c| c.uid.as_str());
         let verb = if self.resumed { "resumed" } else { "started" };
         let seat = match (&self.worktree, &self.branch) {
             (Some(w), Some(b)) => format!(" on {b} in {w}"),
             (Some(w), None) => format!(" detached in {w}"),
-            (None, _) => String::from(" (no worktree)"),
+            _ => " (no worktree)".to_string(),
         };
         format!(
-            "{verb}: run {} · {uid}{seat} — do the work now. If something blocks Done, record it with fael chunk wait {uid} --on owner \"<question>\".",
+            "{verb}: run {} · {c}{seat} — do the work now. If something blocks Done, record it with fael chunk wait {c} --on owner \"<question>\".",
             self.run
         )
     }

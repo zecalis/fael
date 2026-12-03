@@ -3,7 +3,8 @@
 //! Never deletes, resets, stashes or rebases; a failed switch leaves checkout,
 //! index and files alone and writes no run. Core runs no git write.
 
-use fael_crew::{Here, Start, Store};
+use crate::Repo;
+use fael_crew::{Here, Start, Started, Store};
 use std::path::Path;
 
 /// The cut to restore on a later failure: (new branch, new base, prior branch).
@@ -246,4 +247,69 @@ pub(crate) fn ensure_seat(
         }
     }
     Ok((here_branch, cut))
+}
+
+/// `--as stack`: per `--with` partner, whether the caller's HEAD already contains the
+/// partner's live branch tip (`merge-base --is-ancestor`). The store enforces the
+/// result; this only reads git, never the clash gate.
+pub(crate) fn stack_contains(
+    store: &Store,
+    r: &Repo,
+    with: &[String],
+    head: Option<&str>,
+) -> Result<Vec<bool>, String> {
+    let mut out = Vec::new();
+    let expanded = with
+        .iter()
+        .flat_map(|w| w.split(','))
+        .map(str::trim)
+        .filter(|w| !w.is_empty());
+    for key in expanded {
+        let branch = store.live_branch(key)?;
+        let tip = branch
+            .as_deref()
+            .and_then(|b| crate::git(&r.root, &["rev-parse", b]));
+        let ok = match (tip, head) {
+            (Some(t), Some(h)) => {
+                crate::board::git_output(&r.root, &["merge-base", "--is-ancestor", &t, h])
+                    .is_some_and(|(code, _)| code == Some(0))
+            }
+            _ => false,
+        };
+        out.push(ok);
+    }
+    Ok(out)
+}
+
+/// The joint handshake line plus the mode's seating rule (pair/lane/stack/follow).
+pub(crate) fn say_joint(o: &Start, st: &Started, store: &Store, here: &Here) -> Result<(), String> {
+    let (Some(j), false) = (o.joint, o.with.is_empty()) else {
+        return Ok(());
+    };
+    let ws = o.with.join(",");
+    println!("joint {} with {ws} (run {})", j.as_str(), st.run);
+    if j == fael_crew::Joint::Pair {
+        println!(
+            "pair: work in {}'s worktree and branch (your seat {} freed)",
+            o.with.first().map(String::as_str).unwrap_or("?"),
+            here.worktree
+        );
+    }
+    if j == fael_crew::Joint::Lane {
+        // issue 01M5Y6H4: the lane rules said when a lane is seated, not at first start
+        println!("{}", fael_core::work::LANE_LINE.replace("<R>", &st.run));
+    }
+    if j == fael_crew::Joint::Stack {
+        println!("{}", fael_core::work::STACK_LINE.replace("<R>", &st.run));
+        println!(
+            "stack: your PR merges after {} — land it first, then rebase yours onto it",
+            o.with.join(",")
+        );
+    }
+    if j == fael_crew::Joint::Follow {
+        for w in &o.with {
+            print!("{}", store.follow_text(w)?);
+        }
+    }
+    Ok(())
 }
