@@ -319,6 +319,26 @@ fn a_live_run_of_another_session_in_the_same_worktree_refuses() {
     assert_eq!(st.orphaned.len(), 1);
 }
 
+/// A gone upstream only changes the retry line when the branch is the whole refusal: a live
+/// run in the worktree still clashes on a new branch, so "another worktree" stays named.
+#[test]
+fn a_gone_branch_hint_never_hides_the_live_run_refusal() {
+    let mut s = Store::open_in_memory().unwrap();
+    let a = scoped(&mut s, "a", "src/a.rs");
+    let b = scoped(&mut s, "b", "docs/");
+    sess(&mut s, &a, "/w1", "s1").unwrap();
+    let gone = Start {
+        here_branch_gone: true,
+        session: Some("s2".into()),
+        ..Start::default()
+    };
+    let e = s.start(&b, &gone, &here("/w1")).unwrap_err();
+    assert!(
+        e.contains("another worktree") && !e.contains("origin/main"),
+        "{e}"
+    );
+}
+
 /// The caller's own session left its work: its old run ends silently, as before.
 #[test]
 fn a_run_of_the_callers_own_session_ends_without_refusal() {
