@@ -189,6 +189,7 @@ fn reuse_live(
     ms: &[String],
     session: Option<&str>,
     stale: &str,
+    here: &super::chunk::Here,
 ) -> Result<Option<Started>, String> {
     let Some(session) = session else {
         return Ok(None);
@@ -201,6 +202,39 @@ fn reuse_live(
     };
     if held.as_deref() != Some(session) {
         return Ok(None);
+    }
+    // same-session retry resumes the recorded seat: the checkout must still match,
+    // or the retry fails with the recorded location and no mutation (a cut first
+    // with stale run data would assign work to the wrong branch).
+    let (live_wt, live_br): (Option<String>, Option<String>) = tx
+        .query_row(
+            "SELECT worktree, branch FROM run WHERE chunk = ?1 AND ended IS NULL ORDER BY id DESC LIMIT 1",
+            [first.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(err)?;
+    if let Some(wt) = live_wt.as_deref()
+        && wt != here.worktree
+    {
+        let br = live_br.as_deref().unwrap_or("detached HEAD");
+        return Err(format!(
+            "rejected: chunk {} is live as run {live} in {wt} on {br} — resume there (you are in {} on {}) — no new run, checkout unchanged; try `fael chunk start {}` in {wt} on {br}",
+            first.uid,
+            here.worktree,
+            here.branch.unwrap_or("detached HEAD"),
+            first.uid
+        ));
+    }
+    if let Some(br) = live_br.as_deref()
+        && here.branch != Some(br)
+    {
+        let wt = live_wt.as_deref().unwrap_or("no worktree");
+        return Err(format!(
+            "rejected: chunk {} is live as run {live} in {wt} on {br} — resume there (you are on {}) — no new run, checkout unchanged; try `fael chunk start {}` on {br} in {wt}",
+            first.uid,
+            here.branch.unwrap_or("detached HEAD"),
+            first.uid
+        ));
     }
     let same = ms.iter().all(|m| {
         row(tx, m).is_ok_and(|r| {
@@ -663,7 +697,8 @@ impl Store {
         // a retry from the session that already holds it is success, not a
         // takeover: the brief header names the live R, so re-running start in
         // the same session must print that brief, never demand `--force`.
-        if let Some(reused) = reuse_live(&tx, &first, &ms, o.session.as_deref(), &o.stale)? {
+        // A checkout that moved fails with the recorded seat and no mutation.
+        if let Some(reused) = reuse_live(&tx, &first, &ms, o.session.as_deref(), &o.stale, here)? {
             tx.commit().map_err(err)?;
             return Ok(reused);
         }
