@@ -207,14 +207,32 @@ fn a_blocked_start_restores_the_checkout_and_writes_no_run() {
 }
 
 /// Joint seats: pair joins the partner, lane/stack/follow keep their own, and
-/// `--no-worktree` touches no checkout.
+/// `--no-worktree` touches no checkout. Each mode gets a fresh live partner —
+/// a start in this single checkout otherwise orphans the previous live run.
 #[test]
 fn joint_modes_seat_per_mode_and_no_worktree_touches_nothing() {
     let (d, _) = repo();
-    let a = add(&d, "A");
-    let (ok, _, err) = start(&d, &a, &[]);
-    assert!(ok, "{err}");
+    // a fresh live partner on its own branch
+    let partner = || {
+        git(
+            &d,
+            &[
+                "switch",
+                "-q",
+                "-c",
+                &format!("p-{}", fael_core::ulid().to_lowercase()),
+                "main",
+            ],
+        );
+        let u = add(&d, "P");
+        let (ok, _, err) = start(&d, &u, &[]);
+        assert!(ok, "{err}");
+        let (br, _) = run_seat(&d, &u);
+        assert_eq!(br, head(&d).0);
+        (u, br)
+    };
     // pair: the joiner's run sits in the partner's seat, caller checkout untouched
+    let (a, _br_a) = partner();
     git(&d, &["switch", "-q", "-c", "caller", "main"]);
     let caller = head(&d).0;
     let b = add(&d, "B");
@@ -226,5 +244,137 @@ fn joint_modes_seat_per_mode_and_no_worktree_touches_nothing() {
         run_seat(&d, &b),
         run_seat(&d, &a),
         "pair joins the partner seat"
+    );
+    // lane: its own branch from the base, never the partner's
+    let (a2, br_a2) = partner();
+    git(&d, &["switch", "-q", "-c", "lane-caller", "main"]);
+    let c = add(&d, "C");
+    let (ok, stdout, err) = start(&d, &c, &["--with", &a2, "--as", "lane"]);
+    assert!(ok, "{err}");
+    assert!(stdout.contains("lane"), "{stdout}");
+    let (br_c, _) = run_seat(&d, &c);
+    assert_ne!(br_c, br_a2, "lane keeps its own branch");
+    assert_eq!(br_c, head(&d).0, "lane run matches its checkout");
+    // stack: cut from the partner tip when the caller sits on the base
+    let (a3, br_a3) = partner();
+    git(&d, &["switch", "-q", "main"]);
+    let e = add(&d, "E");
+    let tip_before = out(&d, &["rev-parse", &br_a3]);
+    let (ok, stdout, err) = start(&d, &e, &["--with", &a3, "--as", "stack"]);
+    assert!(ok, "{err}");
+    assert!(stdout.contains("stack"), "{stdout}");
+    let (br_e, _) = run_seat(&d, &e);
+    assert_ne!(br_e, "main", "stack leaves the base");
+    assert_ne!(br_e, br_a3, "stack owns its branch, not the partner's");
+    assert_eq!(br_e, head(&d).0);
+    assert!(
+        out(&d, &["merge-base", "--is-ancestor", &tip_before, "HEAD"]).is_empty(),
+        "stack HEAD contains the partner tip"
+    );
+    assert_eq!(
+        out(&d, &["rev-parse", &br_a3]),
+        tip_before,
+        "partner tip untouched"
+    );
+    // follow: read-only, its own seat — never inherits the partner branch
+    let (a4, br_a4) = partner();
+    git(&d, &["switch", "-q", "-c", "follow-caller", "main"]);
+    let f = add(&d, "F");
+    let (ok, stdout, err) = start(&d, &f, &["--with", &a4, "--as", "follow"]);
+    assert!(ok, "{err}");
+    assert!(stdout.contains("follow"), "{stdout}");
+    let (br_f, _) = run_seat(&d, &f);
+    assert_eq!(br_f, "follow-caller");
+    assert_ne!(br_f, br_a4);
+    // --no-worktree: the checkout never moves
+    let before = head(&d);
+    let g = add(&d, "G");
+    let (ok, _, err) = start(&d, &g, &["--no-worktree"]);
+    assert!(ok, "{err}");
+    assert_eq!(head(&d), before, "no git touch");
+    let (br_g, wt_g) = run_seat(&d, &g);
+    assert!(br_g == "-" || br_g.is_empty(), "no branch: {br_g}");
+    assert!(wt_g == "-" || wt_g.is_empty(), "no worktree: {wt_g}");
+}
+
+/// A caller-cut branch at the base is kept (no suffix pile-up); dirty work the
+/// switch permits rides along to the new branch.
+#[test]
+fn a_usable_caller_branch_is_kept_and_dirty_rides_along() {
+    let (d, _) = repo();
+    let (ok, uid, err) = fael(
+        &d,
+        &["chunk", "add", "Keep", "--brief", "b", "--label", "keep1"],
+    );
+    assert!(ok, "{err}");
+    let u = uid.trim().to_string();
+    git(&d, &["switch", "-q", "-c", "keep1", "main"]);
+    let (ok, _, err) = start(&d, &u, &[]);
+    assert!(ok, "{err}");
+    assert_eq!(run_seat(&d, &u).0, "keep1", "kept, not suffixed");
+    let suffix = Command::new("git")
+        .args(["rev-parse", "--verify", "refs/heads/keep1-2"])
+        .current_dir(&d)
+        .output()
+        .unwrap();
+    assert!(!suffix.status.success(), "no suffix branch");
+    // dirty rides: modify, start another chunk, the edit is still there
+    std::fs::write(d.join("a.txt"), "dirty").unwrap();
+    let v = add(&d, "V");
+    let (ok, _, err) = start(&d, &v, &[]);
+    assert!(ok, "{err}");
+    assert_eq!(
+        std::fs::read_to_string(d.join("a.txt")).unwrap(),
+        "dirty",
+        "dirty carried"
+    );
+    assert_ne!(run_seat(&d, &v).0, "keep1");
+}
+
+/// A retry after a cut-then-refuse reuses the cut branch: no suffix pile-up,
+// and a blocked chunk writes no run.
+#[test]
+fn a_retry_reuses_the_cut_branch_and_a_refusal_writes_no_run() {
+    let (d, _) = repo();
+    let a = add(&d, "A");
+    let (ok, uid, err) = fael(
+        &d,
+        &["chunk", "add", "Blk", "--brief", "b", "--label", "blk"],
+    );
+    assert!(ok, "{err}");
+    let b = uid.trim().to_string();
+    let (ok, _, err) = fael(&d, &["chunk", "after", &b, &a, "needs a first"]);
+    assert!(ok, "{err}");
+    // blocked: cuts blk, then the gate refuses and the checkout is restored
+    let (ok, _, err) = start(&d, &b, &[]);
+    assert!(!ok, "blocked starts fail");
+    assert!(err.contains("blocked") || err.contains("after"), "{err}");
+    assert!(
+        Command::new("git")
+            .args(["rev-parse", "--verify", "refs/heads/blk"])
+            .current_dir(&d)
+            .output()
+            .unwrap()
+            .status
+            .success(),
+        "cut branch remains"
+    );
+    let (ok, show, err) = fael(&d, &["chunk", "show", &b, "--json"]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(v["state"], serde_json::json!("open"), "no run row");
+    // forced retry: reuses blk instead of piling blk-2
+    let (ok, _, err) = start(&d, &b, &["--force", "--because", "will rebase"]);
+    assert!(ok, "{err}");
+    assert_eq!(run_seat(&d, &b).0, "blk");
+    assert!(
+        !Command::new("git")
+            .args(["rev-parse", "--verify", "refs/heads/blk-2"])
+            .current_dir(&d)
+            .output()
+            .unwrap()
+            .status
+            .success(),
+        "no suffix pile-up"
     );
 }
