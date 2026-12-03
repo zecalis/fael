@@ -122,6 +122,18 @@ pub fn rules(uid: &str, model: Option<&str>) -> String {
     format!("{}{}", rules_head(uid, model), rules_pointer(uid))
 }
 
+/// The start render's rules: `rules` without the pre-start optional-chunk advice
+/// (a start already claimed a chunk). `--full` (`rules_full`) keeps it.
+pub fn rules_start(uid: &str, model: Option<&str>) -> String {
+    let head = rules_head(uid, model);
+    let mut lines = head.lines();
+    let header = lines.next().unwrap_or("## chunk rules");
+    // drop the first bullet: pre-start advice, irrelevant once started
+    let _ = lines.next();
+    let rest: Vec<&str> = lines.collect();
+    format!("{header}\n{}\n{}", rest.join("\n"), rules_pointer(uid))
+}
+
 /// Core plus the situational rules: `chunk start --full`.
 pub fn rules_full(uid: &str, model: Option<&str>) -> String {
     let (head, tail) = (rules_head(uid, model), rules_pointer(uid));
