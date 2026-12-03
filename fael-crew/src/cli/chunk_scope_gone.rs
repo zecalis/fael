@@ -36,8 +36,9 @@ pub(crate) fn warning(root: &Path, uid: &str, p: &str, at_start: bool) -> Option
     } else {
         format!("fael chunk edit {uid} --brief … (or --scope …)")
     };
+    let kind = if at_start { "fact" } else { "warning" };
     Some(format!(
-        "warning: {p} named by chunk {uid} was {what} in {sha} — {ask}"
+        "{kind}: {p} named by chunk {uid} was {what} in {sha} — {ask}"
     ))
 }
 

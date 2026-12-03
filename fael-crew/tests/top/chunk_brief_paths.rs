@@ -127,9 +127,9 @@ fn start_never_offers_chunk_edit_and_names_the_holder_to_note() {
     let d = repo();
     let (holder, _) = add(&d, "inbox", "do it", "e2e/", "holder");
     let (uid, err) = add(&d, "inbox", BRIEF, "src/", "a1");
-    // the planner's line also offers the coordinate step
+    // the planner's line also offers the overlap-note step
     assert!(
-        err.contains(&format!("or coordinate: fael chunk note {holder} ")),
+        err.contains(&format!("or to record overlap: fael chunk note {holder} ")),
         "{err}"
     );
     let (ok, _, err) = fael(&d, &["chunk", "start", &uid]);
@@ -139,9 +139,7 @@ fn start_never_offers_chunk_edit_and_names_the_holder_to_note() {
         "{err}"
     );
     assert!(
-        err.contains(&format!(
-            "editing it? coordinate: fael chunk note {holder} "
-        )),
+        err.contains(&format!("to write there: fael chunk note {holder} ")),
         "{err}"
     );
     assert!(!err.contains("fael chunk edit"), "{err}");

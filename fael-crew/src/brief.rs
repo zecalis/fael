@@ -8,7 +8,8 @@ use super::start::{Brief, Prev, Started};
 use std::fmt::Write;
 
 /// How a chunk's state moves — one copy, in fael-core (kickoff prints it too).
-pub use fael_core::work::{rules, rules_full};
+/// `rules_start` is the start render without the pre-start optional advice.
+pub use fael_core::work::{rules, rules_full, rules_start};
 
 /// A heading a brief carries by default: Goal, Scope, Done, Constraints (any numbering);
 /// `few` = Goal and Done only, for a chunk that names what else it reads.
@@ -197,7 +198,8 @@ fn live_avoid(o: &mut String, c: &Brief) {
 }
 
 /// The chunk rules whole, or one pointer line when the session already read them
-/// (issue 01M5Y6H4).
+/// (issue 01M5Y6H4). The start render drops the pre-start optional advice;
+/// `--full` keeps it.
 fn rules_text(o: &mut String, uid: &str, first: Option<&Brief>, whole: bool, full: bool) {
     o.push('\n');
     let model = first.and_then(|c| c.model.as_deref());
@@ -205,7 +207,7 @@ fn rules_text(o: &mut String, uid: &str, first: Option<&Brief>, whole: bool, ful
         // `--full`: the core plus the situational rules the verbs otherwise say
         o.push_str(&rules_full(uid, model));
     } else if whole {
-        o.push_str(&rules(uid, model));
+        o.push_str(&rules_start(uid, model));
     } else {
         let _ = writeln!(
             o,
@@ -221,11 +223,28 @@ impl Started {
         self.render(true, true)
     }
 
+    /// First line of a successful start: the agent does the work now. A resume
+    /// names `resumed`, a fresh start names `started`; failures never print it.
+    pub fn begin_line(&self) -> String {
+        let uid = self
+            .chunks
+            .first()
+            .map(|c| c.uid.as_str())
+            .unwrap_or("<uid>");
+        let verb = if self.resumed { "resumed" } else { "started" };
+        format!(
+            "{verb}: run {} · {uid} — do the work now. If something blocks Done, record it with fael chunk wait {uid} --on owner \"<question>\".",
+            self.run
+        )
+    }
+
     /// `full` = plan sections §1–4 and the index of the rest; `rules_full` = the chunk rules
     /// whole, else one pointer line (the session already read them). Lean puts the
     /// hand-off of the chunk(s) this one is after before the TLDR.
     pub fn render(&self, full: bool, rules_full: bool) -> String {
         let mut o = String::new();
+        o.push_str(&self.begin_line());
+        o.push('\n');
         let n = self.chunks.len();
         let what = if n == 1 {
             "1 chunk".to_string()
@@ -333,6 +352,8 @@ impl Started {
     /// hand-offs stay in the first brief; full returns with `--full`.
     pub fn render_short(&self) -> String {
         let mut o = String::new();
+        o.push_str(&self.begin_line());
+        o.push('\n');
         let n = self.chunks.len();
         let what = if n == 1 {
             "1 chunk".to_string()

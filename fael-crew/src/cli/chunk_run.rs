@@ -97,11 +97,19 @@ fn say_start_notes(st: &fael_crew::Started, here: &Here) {
             && here.branch.is_some_and(|h| h != b)
         {
             println!(
-                "note: you are on branch {}, last run was on branch {b} — `git status` before the first edit",
+                "note: you are on branch {}, last run was on branch {b} — branches differ; `git status` shows the current checkout",
                 here.branch.unwrap_or("?")
             );
         }
     }
+}
+
+/// The begin line without duplication: `render`/`render_short` start with it for
+/// library users, so the CLI prints it once, then notes, then the rest.
+fn without_begin<'a>(out: &'a str, begin: &str) -> &'a str {
+    out.strip_prefix(begin)
+        .and_then(|r| r.strip_prefix('\n'))
+        .unwrap_or(out)
 }
 
 /// `fael chunk start <uid>`: claim it, bind the caller's session, print the brief.
@@ -177,50 +185,43 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     resolve_issue_rows(r, &mut st);
     resolve_cited_rows(r, &mut st);
     crate::chunk_landed::resolve(r, &mut st);
+    // begin first: the agent does the work now; notes follow before the brief.
+    let begin = st.begin_line();
+    println!("{begin}");
     say_start_notes(&st, here);
     // c5: same-session retry returns the live R short — sections, answers, notes,
     // hand-offs and held rows stay in the first brief (session invariant); --full
     // reprints the whole brief from lifecycle truth (crew.db run + plan sections).
     if st.resumed && !a.has("full") {
-        print!("{}", st.render_short());
+        print!("{}", without_begin(&st.render_short(), &begin));
         return Ok(());
     }
-    print!("{}", st.render(a.has("full"), a.has("full") || !rules_seen));
+    print!(
+        "{}",
+        without_begin(
+            &st.render(a.has("full"), a.has("full") || !rules_seen),
+            &begin
+        )
+    );
+    // facts, not stops: work may begin because this start succeeded; what follows
+    // is information for the run, never a block.
+    println!("facts (not stops):");
     for f in &st.forced {
         println!("forced: {f}");
     }
     say_joint(&o, &st, &store, here)?;
-    // plan fael-row-retire c3: contracts and open decisions and notes on files under the
-    // chunk's scope, verdicts ready — the agent judges, start never blocks. `fael` words them
-    // (its session state and said-once outbox), so this asks it.
-    {
-        let scope: Vec<String> = st
-            .chunks
-            .iter()
-            .filter_map(|c| c.scope.as_deref())
-            .flat_map(str::lines)
-            .map(String::from)
-            .collect();
-        let out = crate::fael_bin::held("start", &scope, &linked);
-        // the link call names the chunk it was started for
-        // only the issues block carries the placeholder; a held row's text stays as written
-        let (head, issues) = out
-            .split_once("\nopen issues on this scope")
-            .unwrap_or((&out, ""));
-        match issues.is_empty() {
-            true => print!("{out}"),
-            false => print!(
-                "{head}\nopen issues on this scope{}",
-                issues.replace("{uid}", uid)
-            ),
-        }
-    }
+    print_held(&st, uid, &linked);
     // the declared scope may name a re-export while the work lives elsewhere
     // (th.ts spreads start.ts): warn now, not only at done's outside report.
+    // A fresh start has no earlier run, so only a resume prints drift.
+    let resumed = st.chunks.iter().any(|c| c.resume.is_some());
     if let Ok(s) = Store::open(&db(r)) {
+        eprintln!("facts (not stops):");
         for c in &st.chunks {
             crate::chunk_scope::warn(&s, r, &c.uid, true);
-            print_drift(&s, r, &c.uid);
+            if resumed {
+                print_drift(&s, r, &c.uid);
+            }
         }
     }
     // e3 scoped board default: this plan's open rows, plus colliding chunks.
@@ -228,13 +229,37 @@ pub(crate) fn start(a: &Args, r: &Repo, uid: &str, here: &Here) -> Result<(), St
     Ok(())
 }
 
-/// Start-time drift: what `origin/HEAD` did past this run's base, and closed rows
-/// bearing on it — the same facts `chunk status` shows, fail-open and silent when
-/// there is nothing (a fresh base usually means nothing moved yet; the agent
-/// re-checks with `chunk status` before the first edit and mid-run).
+/// Plan fael-row-retire c3: contracts and open decisions and notes on files under the
+/// chunk's scope, verdicts ready — the agent judges, start never blocks. `fael` words them
+/// (its session state and said-once outbox), so this asks it.
+fn print_held(st: &fael_crew::Started, uid: &str, linked: &[String]) {
+    let scope: Vec<String> = st
+        .chunks
+        .iter()
+        .filter_map(|c| c.scope.as_deref())
+        .flat_map(str::lines)
+        .map(String::from)
+        .collect();
+    let out = crate::fael_bin::held("start", &scope, linked);
+    // the link call names the chunk it was started for
+    // only the issues block carries the placeholder; a held row's text stays as written
+    let (head, issues) = out
+        .split_once("\nopen issues on this scope")
+        .unwrap_or((&out, ""));
+    match issues.is_empty() {
+        true => print!("{out}"),
+        false => print!(
+            "{head}\nopen issues on this scope{}",
+            issues.replace("{uid}", uid)
+        ),
+    }
+}
+
+/// Start-time drift on a resume: the same facts `chunk status` shows, fail-open and
+/// silent when there is nothing. A fresh start prints no drift (no earlier run).
 fn print_drift(s: &Store, r: &Repo, uid: &str) {
     let line = crate::chunk_drift::of(s, r, uid)
-        .and_then(|m| m.line())
+        .and_then(|m| m.line_start())
         .unwrap_or_default()
         .replace("{uid}", uid);
     if !line.is_empty() {
