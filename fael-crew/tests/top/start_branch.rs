@@ -53,7 +53,15 @@ fn repo() -> (PathBuf, PathBuf) {
     git(&d, &["commit", "-qm", "init"]);
     git(&d, &["remote", "add", "origin", &origin.to_string_lossy()]);
     git(&d, &["push", "-q", "-u", "origin", "main"]);
-    git(&d, &["remote", "set-head", "origin", "-a"]);
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
+    git(
+        &d,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
     (d, state)
 }
 

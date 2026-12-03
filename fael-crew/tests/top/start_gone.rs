@@ -56,7 +56,15 @@ fn a_start_on_a_gone_branch_cuts_its_own_branch_and_starts() {
     git(&d, &["commit", "-qm", "init"]);
     git(&d, &["remote", "add", "origin", &origin.to_string_lossy()]);
     git(&d, &["push", "-q", "-u", "origin", "main"]);
-    git(&d, &["remote", "set-head", "origin", "-a"]);
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
+    git(
+        &d,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
     let o = Command::new(crate::common::fael_bin())
         .args(["chunk", "add", "t", "--brief", "b", "--scope", "a.txt"])
         .current_dir(&d)
