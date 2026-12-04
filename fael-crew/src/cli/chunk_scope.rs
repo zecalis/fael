@@ -2,7 +2,7 @@
 //! (issue 01M4Q4HHX) — a typo'd scope silently weakens every overlap check, so it is said;
 //! never refused, a chunk may create the file.
 
-use fael_crew::{Store, ids, ledger, overlap, text};
+use fael_crew::{Store, ledger, overlap, text};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -460,7 +460,6 @@ mod tests {
         ledger::Log {
             rows: vec![shut, open],
             closes: vec![close],
-            ..Default::default()
         }
     }
 

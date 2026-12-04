@@ -119,7 +119,11 @@ mod tests {
     #[test]
     fn dodge_text_warns_exact_with_the_way_out() {
         let out = dodge_text(
-            &[dodge("01P", fael_crew::overlap::OverlapClass::Exact, &["src/a.rs"])],
+            &[dodge(
+                "01P",
+                fael_crew::overlap::OverlapClass::Exact,
+                &["src/a.rs"],
+            )],
             "did it\nleft: none",
         );
         assert!(
@@ -134,7 +138,11 @@ mod tests {
 
     #[test]
     fn dodge_text_prefix_needs_a_left_ref() {
-        let d = dodge("01P456", fael_crew::overlap::OverlapClass::Prefix, &["src/a.rs"]);
+        let d = dodge(
+            "01P456",
+            fael_crew::overlap::OverlapClass::Prefix,
+            &["src/a.rs"],
+        );
         let linked = dodge_text(std::slice::from_ref(&d), "did it\nleft: 01P4");
         assert!(linked.contains("linked via --left"), "{linked}");
         let bare = dodge_text(&[d], "did it\nleft: none");

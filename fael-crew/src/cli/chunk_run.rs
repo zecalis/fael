@@ -3,7 +3,7 @@
 //! another plan of this db with its uid and history.
 
 use crate::plan::db;
-use crate::{Args, Repo, core};
+use crate::{Args, Repo};
 use fael_crew::{Here, Start, Store};
 use std::collections::HashSet;
 use std::fmt::Write as _;

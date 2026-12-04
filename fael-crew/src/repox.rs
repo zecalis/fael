@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::journalx::{git_dir, journal_root};
+use crate::journalx::journal_root;
 
 #[derive(Debug, Clone)]
 pub struct MiniCfg {

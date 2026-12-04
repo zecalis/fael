@@ -38,10 +38,9 @@ mod plan;
 mod start_session;
 mod sweep;
 
-use fael_crew::help;
 pub(crate) use fael_crew::args::Args;
+use fael_crew::help;
 pub(crate) use fael_crew::journalx as journal;
-pub(crate) use fael_crew::ledger as core;
 pub(crate) use fael_crew::repox::{Repo, read, repo, repo_at};
 use std::path::Path;
 use std::process::ExitCode;

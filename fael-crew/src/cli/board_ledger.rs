@@ -9,7 +9,7 @@
 // no `unused` (a parse of the machine's usage log) — `fael doctor --json` and `fael stats
 // --rows` give them to the agent that reviews the ledger (l4).
 
-use crate::{Repo, core};
+use crate::Repo;
 use fael_crew::Fixer;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -62,7 +62,7 @@ pub(crate) fn read(
         (log, drifted)
     });
     let (log, drifted) = &*parsed;
-    let open = fael_crew::ledger::find(log, &fael_crew::ledger::Filter::default());
+    let open = fael_crew::ledger::find(log, &fael_crew::ledger::Filter);
     // a re-filed issue (`--supersedes`, self-heal) has a new id: walk back to the one linked
     let pred: HashMap<&str, &str> = fael_crew::ledger::successors(log)
         .into_iter()

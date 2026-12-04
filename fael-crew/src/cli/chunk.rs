@@ -3,7 +3,7 @@
 //! clone's `crew.db`; `--out` copies under `<db dir>/out/<uid>/<R>/`.
 
 use crate::plan::db;
-use crate::{Args, Repo, core, repo};
+use crate::{Args, Repo, repo};
 use fael_crew::{Fields, Here, Store, help, ids, ledger, state};
 use std::process::ExitCode;
 
@@ -467,7 +467,7 @@ fn issues(r: &Repo, ids: &[String]) -> Result<Vec<String>, String> {
         return Ok(vec![]);
     }
     let log = crate::read(r);
-    let open = ledger::find(&log, &ledger::Filter::default());
+    let open = ledger::find(&log, &ledger::Filter);
     ids.iter()
         .map(|id| {
             let row = ledger::resolve_row(&log, id)?;
@@ -496,7 +496,7 @@ fn edit_issues(r: &Repo, ids: &[String]) -> Result<(Vec<String>, Vec<Vec<String>
         return Ok((vec![], vec![]));
     }
     let log = crate::read(r);
-    let open = ledger::find(&log, &ledger::Filter::default());
+    let open = ledger::find(&log, &ledger::Filter);
     let mut out_ids = Vec::new();
     let mut out_files = Vec::new();
     for id in ids {

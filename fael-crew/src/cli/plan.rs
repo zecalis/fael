@@ -144,7 +144,11 @@ fn apply(r: &Repo, from: &str, dry: bool) -> Result<(), String> {
         format!("rejected: not a plan bill (`fael plan export <plan> --json`): {e}")
     })?;
     let mut s = open(r)?;
-    let (lines, rev) = s.bill(bill, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()), dry)?;
+    let (lines, rev) = s.bill(
+        bill,
+        &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()),
+        dry,
+    )?;
     for l in &lines {
         println!("{l}");
     }

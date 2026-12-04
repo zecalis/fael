@@ -157,12 +157,25 @@ pub struct KeyUse {
 pub struct Filter;
 
 pub fn closed(log: &Log) -> HashSet<&str> {
-    log.rows
+    // close rows name their target by `ref`; content rows carry the list's own
+    // verdict (`state`/`closed_why` from find --json, or a folded `closed`).
+    let mut h: HashSet<&str> = log
+        .closes
         .iter()
-        .filter(|r| !r.is_open() && r.reference.is_none() && r.state.as_deref() != Some("superseded"))
-        .filter(|r| r.closed_why.is_some() || r.state.as_deref() == Some("closed"))
-        .map(|r| r.id.as_str())
-        .collect()
+        .filter_map(|c| c.reference.as_deref())
+        .collect();
+    h.extend(
+        log.rows
+            .iter()
+            .filter(|r| r.reference.is_none())
+            .filter(|r| {
+                r.closed_why.is_some()
+                    || r.state.as_deref() == Some("closed")
+                    || r.extra.contains_key("closed")
+            })
+            .map(|r| r.id.as_str()),
+    );
+    h
 }
 
 pub fn superseded(log: &Log) -> HashSet<&str> {
@@ -217,7 +230,7 @@ fn glob(pat: &str, s: &str) -> bool {
     if !pat.contains(['*', '?', '[']) {
         return pat == s;
     }
-    let mut px = pat.chars().peekable();
+    let px = pat.chars().peekable();
     let sc: Vec<char> = s.chars().collect();
     let mut si = 0;
     let mut star: Option<usize> = None;
@@ -255,24 +268,30 @@ fn resolve_identity<'a>(log: &'a Log, input: &str) -> Ref<'a> {
     if t.is_empty() {
         return Ref::Missing;
     }
-    if let Some(r) = log.rows.iter().find(|r| r.id == t) {
-        return Ref::One(r);
-    }
+    // content rows decide first (a close row or carrier never turns a unique
+    // content prefix into Many); then carriers, then closes — union scope.
     let up = t.to_uppercase();
+    let carrier = |r: &&Row| r.kind.is_empty() && r.files.is_empty();
     let mut hits: Vec<&Row> = log
         .rows
         .iter()
+        .filter(|r| !carrier(r))
         .filter(|r| r.id.to_uppercase().starts_with(&up))
         .collect();
-    // content rows decide first: a close/carrier row must never turn a unique
-    // content prefix into Many.
-    let content: Vec<&Row> = hits
-        .iter()
-        .filter(|r| !r.kind.is_empty())
-        .copied()
-        .collect();
-    if !content.is_empty() {
-        hits = content;
+    if hits.is_empty() {
+        hits = log
+            .rows
+            .iter()
+            .filter(carrier)
+            .filter(|r| r.id.to_uppercase().starts_with(&up))
+            .collect();
+    }
+    if hits.is_empty() {
+        hits = log
+            .closes
+            .iter()
+            .filter(|r| r.id.to_uppercase().starts_with(&up))
+            .collect();
     }
     match hits.len() {
         0 => Ref::Missing,
@@ -319,10 +338,18 @@ pub fn id_tokens(text: &str) -> Vec<&str> {
 }
 
 pub fn names_key(prompt: &str, key: &str) -> bool {
-    let pl = prompt.to_lowercase();
-    let kl = key.to_lowercase();
-    pl.contains(&kl)
-        || kl.split([':', '/', '_']).any(|p| !p.is_empty() && pl.contains(p))
+    let lc = key.to_ascii_lowercase();
+    let p = prompt.to_ascii_lowercase();
+    let mut at = 0;
+    while let Some(i) = p[at..].find(&lc) {
+        let i = at + i;
+        let edge = |c: Option<char>| c.is_none_or(|c| !c.is_ascii_alphanumeric());
+        if edge(p[..i].chars().next_back()) && edge(p[i + lc.len()..].chars().next()) {
+            return true;
+        }
+        at = i + lc.len();
+    }
+    false
 }
 
 pub fn is_anchor(f: &str) -> bool {

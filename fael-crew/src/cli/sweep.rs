@@ -4,7 +4,7 @@
 //! per signal, so a sweep stops re-reading the whole board and re-finding
 //! every id.
 
-use crate::{Args, Repo, core};
+use crate::{Args, Repo};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::process::ExitCode;
@@ -83,7 +83,7 @@ pub(crate) fn cmd(a: &Args) -> Result<ExitCode, String> {
     let r = crate::repo()?;
     crate::plan::in_repo(&r)?;
     let log = crate::read(&r);
-    let open = fael_crew::ledger::find(&log, &fael_crew::ledger::Filter::default());
+    let open = fael_crew::ledger::find(&log, &fael_crew::ledger::Filter);
     let active_scopes = scopes(&r);
     let (owner, issues) = untriaged(&r, &log, &open, &active_scopes)
         .into_iter()
@@ -105,9 +105,15 @@ pub(crate) fn cmd(a: &Args) -> Result<ExitCode, String> {
 }
 
 /// Untriaged open issues with bodies and naming commits — what the sweep judges.
-fn untriaged(r: &Repo, log: &fael_crew::ledger::Log, open: &[&fael_crew::ledger::Row], active: &[Scope]) -> Vec<Issue> {
+fn untriaged(
+    r: &Repo,
+    log: &fael_crew::ledger::Log,
+    open: &[&fael_crew::ledger::Row],
+    active: &[Scope],
+) -> Vec<Issue> {
     let fixers = fixers(r);
-    let mut issues: Vec<&fael_crew::ledger::Row> = open.iter().copied().filter(|x| x.kind == "issue").collect();
+    let mut issues: Vec<&fael_crew::ledger::Row> =
+        open.iter().copied().filter(|x| x.kind == "issue").collect();
     issues.sort_by_key(|x| x.id.clone());
     // a re-filed issue (superseded) links through its newest id — like the board
     let pred: HashMap<&str, &str> = fael_crew::ledger::successors(log)

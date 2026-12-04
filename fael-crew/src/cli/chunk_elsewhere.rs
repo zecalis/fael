@@ -45,7 +45,7 @@ pub(crate) fn elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
         return None;
     }
     let home = fael_crew::journalx::main_root_for(&r.root, r.journal.as_deref());
-    let mut seen = HashSet::from([home]);
+    let mut seen = HashSet::from([home.clone()]);
     let mut hit: Option<PathBuf> = None;
     let mut roots = candidates();
     if !roots.iter().any(|p| p == &r.root) {

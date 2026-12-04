@@ -110,7 +110,6 @@ mod tests {
         let log = fael_crew::ledger::Log {
             rows: vec![open, shut, old, next],
             closes: vec![close],
-            ..Default::default()
         };
         let lines = cited_lines(
             "t",

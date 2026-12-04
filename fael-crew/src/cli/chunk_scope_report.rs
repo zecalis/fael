@@ -52,7 +52,6 @@ mod tests {
                 row(c, Some("report")),
             ],
             closes: vec![closed],
-            ..Default::default()
         };
         let w = warnings("t", &format!("fix {a}, {b} and {c}"), &log);
         assert_eq!(w.len(), 1, "{w:?}");
