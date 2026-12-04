@@ -1,6 +1,6 @@
 //! Brief drift: an owner edit of the held chunk's brief, scope or title after
-//! its run started. Read-only and fail-open; `fael-crew` reuses `in_conn` so the
-//! hook and the chunk commands agree on what drift is.
+//! its run started. Read-only and fail-open; crew writes the result into the
+//! run's `work.json` drift, so the hook and the chunk commands agree on it.
 
 use rusqlite::Connection;
 use std::path::Path;

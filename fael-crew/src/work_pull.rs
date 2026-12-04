@@ -128,8 +128,8 @@ fn index_rev(dir: &Path) -> Option<i64> {
 
 fn edges(conn: &Connection) -> rusqlite::Result<Vec<(String, String, String)>> {
     let mut q = conn.prepare(
-        "SELECT a.uid, b.uid, e.kind FROM edge e JOIN chunk a ON a.id = e.src
-         JOIN chunk b ON b.id = e.dst WHERE e.kind IN ('after', 'pair')",
+        "SELECT a.uid, COALESCE(b.uid, ''), e.kind FROM edge e JOIN chunk a ON a.id = e.src
+         LEFT JOIN chunk b ON b.id = e.dst WHERE e.kind IN ('after', 'pair')",
     )?;
     q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect()
@@ -148,7 +148,7 @@ fn entries(conn: &Connection) -> rusqlite::Result<Vec<Entry>> {
     for (a, b, kind) in edges(conn)? {
         if kind == "after" {
             after.entry(a).or_default().push(b);
-        } else {
+        } else if !b.is_empty() {
             pair.entry(a.clone()).or_default().push(b.clone());
             pair.entry(b).or_default().push(a);
         }
@@ -212,6 +212,16 @@ impl Store {
     pub(super) fn pull_telemetry(&self) {
         if let Some(dir) = &self.dir {
             pull(&self.conn, dir);
+            super::work_history::backfill(&self.conn, dir);
+        }
+    }
+
+    /// After `run end R [--cost]`: the ends, and with a cost the rows the
+    /// agent's `done` already ended get it too.
+    pub(super) fn sync_run_end(&self, now: &str, run: &str, cost: bool) {
+        self.sync_ends(now);
+        if let (Some(dir), true) = (&self.dir, cost) {
+            super::work_history::recost(&self.conn, dir, run);
         }
     }
 }

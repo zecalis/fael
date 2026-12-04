@@ -44,20 +44,42 @@ pub struct HistoryRun {
     pub cost: Option<f64>,
 }
 
-/// Every ended run, oldest first; a line that does not parse is skipped.
+/// Every ended run row, oldest first; a line that does not parse is skipped.
+/// A writer may append a row again (a cost reported after the run ended):
+/// the last line per `(run, chunk)` wins, in its first line's place.
 pub fn history(dir: &Path) -> Vec<HistoryRun> {
-    std::fs::read_to_string(runs_path(dir))
-        .unwrap_or_default()
+    let mut out: Vec<HistoryRun> = vec![];
+    let mut at: std::collections::HashMap<(String, String), usize> = Default::default();
+    let text = std::fs::read_to_string(runs_path(dir)).unwrap_or_default();
+    for h in text
         .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .collect()
+        .filter_map(|l| serde_json::from_str::<HistoryRun>(l).ok())
+    {
+        match at.get(&(h.run.clone(), h.chunk.clone())) {
+            Some(&i) => out[i] = h,
+            None => {
+                at.insert((h.run.clone(), h.chunk.clone()), out.len());
+                out.push(h);
+            }
+        }
+    }
+    out
 }
 
 /// The run's own worktree, or one bound to `session` (an empty session
-/// matches by worktree only) — the predicate the hook stamps use.
+/// matches by worktree only) — what the hook lines read.
 pub fn mine(r: &WorkRun, worktree: &str, session: &str) -> bool {
     r.worktree.as_deref() == Some(worktree)
         || (!session.is_empty() && r.session.as_deref() == Some(session))
+}
+
+/// The predicate the hook stamps write by: this worktree's run when it is
+/// unbound or bound to `session`, or any run bound to `session` — another
+/// session in the same worktree never stamps a run it does not hold.
+pub fn stamps(r: &WorkRun, worktree: &str, session: &str) -> bool {
+    let bound = r.session.as_deref().filter(|s| !s.is_empty());
+    (r.worktree.as_deref() == Some(worktree) && bound.is_none_or(|s| s == session))
+        || (!session.is_empty() && bound == Some(session))
 }
 
 /// The live runs this worktree or session holds, in file order.

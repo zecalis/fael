@@ -75,10 +75,22 @@ fn derive(
         .copied()
         .collect();
     let head = crate::journal::head_branch(&r.root);
-    // an ended run in `runs.jsonl` that finished its chunk (crew's `done` flag)
+    // an ended run whose chunk is now in review or done (the index), or whose
+    // span held the agent's done (the history line's flag, when no index yet)
+    let index = core::chunks_file::read(r.work_dir());
+    let state = |uid: &str| {
+        index
+            .chunks
+            .iter()
+            .find(|c| c.uid == uid)
+            .map(|c| c.state.as_str())
+    };
     let ends: Vec<HistoryRun> = core::work_read::history(r.work_dir())
         .into_iter()
-        .filter(|e| e.done)
+        .filter(|e| match state(&e.chunk) {
+            Some(s) => s == "review" || s == "done",
+            None => e.done,
+        })
         .collect();
     let notes = log
         .rows

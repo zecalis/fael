@@ -100,7 +100,7 @@ pub fn read(dir: &Path) -> WorkFile {
     serde_json::from_str(&text).unwrap_or_else(|_| empty())
 }
 
-use crate::work_read::mine as matches;
+use crate::work_read::stamps as matches;
 
 /// Read → merge → tmp + rename under `work.json.lock`. `f` reports whether it
 /// changed anything (else no rewrite). Any IO error = false, never a block.
@@ -129,7 +129,7 @@ fn locked_merge(dir: &Path, f: impl FnOnce(&mut WorkFile) -> bool) -> bool {
     tmp_rename(&work_path(dir), &bytes).is_ok()
 }
 
-// Mirrors `mark_seen`: an RFC3339 session never binds, only `last_seen` moves.
+// The Stop/session-start stamp: an RFC3339 session never binds, only `last_seen` moves.
 pub fn stamp_seen(dir: &Path, worktree: &str, session: &str, now: &str) -> usize {
     if session.is_empty() {
         return 0;
@@ -154,7 +154,7 @@ pub fn stamp_seen(dir: &Path, worktree: &str, session: &str, now: &str) -> usize
     n
 }
 
-// Mirrors `mark_model`: NULL fills only, a start-time hint always wins.
+// The transcript model: NULL fills only, a start-time hint always wins.
 pub fn stamp_model(dir: &Path, worktree: &str, session: &str, model: &str) -> usize {
     if session.is_empty() || model.is_empty() {
         return 0;
@@ -175,7 +175,7 @@ pub fn stamp_model(dir: &Path, worktree: &str, session: &str, model: &str) -> us
     n
 }
 
-// Mirrors `mark_report`: model overwrites (actual wins), client fills NULL only,
+// The client's report: model overwrites (actual wins), client fills NULL only,
 // cost is last-writer-wins; bad tallies dropped; the session column is untouched.
 pub fn stamp_report(
     dir: &Path,
@@ -217,7 +217,7 @@ pub fn stamp_report(
     n
 }
 
-// Mirrors `mark_touched`: `docs/` + shared skipped, deduped, newest last.
+// The edit's touch: `docs/` + shared skipped, deduped, newest last.
 // `shared` is the repo's `.fael/shared` prefixes (`repos::shared`, read by the
 // caller); `worktree` is the root string runs hold.
 pub fn stamp_touched(

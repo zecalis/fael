@@ -121,3 +121,26 @@ fn history_skips_a_bad_line() {
     assert_eq!(h[0].plan.as_deref(), Some("p"));
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn another_session_in_the_worktree_never_stamps_a_bound_run() {
+    let r = run("U", Some("/a"), Some("S"));
+    assert!(stamps(&r, "/a", "S"), "own session");
+    assert!(stamps(&r, "/b", "S"), "own session, other cwd");
+    assert!(!stamps(&r, "/a", "T"), "another session here");
+    assert!(stamps(&run("U", Some("/a"), None), "/a", "T"), "unbound");
+}
+
+#[test]
+fn a_re_appended_history_row_wins_in_place() {
+    let d = dir();
+    std::fs::write(
+        runs_path(&d),
+        "{\"run\":\"R\",\"chunk\":\"A\"}\n{\"run\":\"R\",\"chunk\":\"B\"}\n{\"run\":\"R\",\"chunk\":\"A\",\"cost\":2.5}\n",
+    )
+    .unwrap();
+    let h = history(&d);
+    let got: Vec<(&str, Option<f64>)> = h.iter().map(|x| (x.chunk.as_str(), x.cost)).collect();
+    assert_eq!(got, [("A", Some(2.5)), ("B", None)], "pair rows kept apart");
+    let _ = std::fs::remove_dir_all(d);
+}

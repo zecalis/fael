@@ -134,7 +134,11 @@ pub(super) fn write_locked(dir: &Path, wf: &WorkFile) -> bool {
 /// Insert or replace `run`, keeping notes/drift the file already holds.
 fn upsert(dir: &Path, run: WorkRun) {
     let mut wf = read(dir);
-    match wf.runs.iter_mut().find(|r| r.run == run.run) {
+    match wf
+        .runs
+        .iter_mut()
+        .find(|r| r.run == run.run && r.chunk == run.chunk)
+    {
         Some(e) => {
             let (notes, drift) = (e.notes.clone(), e.drift.clone());
             *e = run;
@@ -220,7 +224,11 @@ impl Store {
         let Some(dir) = self.wf_dir() else { return };
         for r in collect_live(&self.conn, "c.uid = ?1 AND r.ended IS NULL", &[&uid]) {
             let mut wf = read(&dir);
-            match wf.runs.iter_mut().find(|e| e.run == r.run) {
+            match wf
+                .runs
+                .iter_mut()
+                .find(|e| e.run == r.run && e.chunk == r.chunk)
+            {
                 Some(e) => {
                     e.touched = r.touched.clone();
                     e.doing = r.doing.clone();

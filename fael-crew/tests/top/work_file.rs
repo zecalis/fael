@@ -156,4 +156,15 @@ fn start_stop_done_round_trips_the_contract_files() {
     assert_eq!(h["model"], "opencode-go/m");
     assert_eq!(h["cost"], 1.25);
     assert_eq!(h["client"], "opencode");
+    assert!(h["plan"].is_string(), "history names the plan");
+
+    // the launcher reports the cost after the agent's done ended the run:
+    // one more line for the row, the last one wins
+    let (ok, _, err) = fael(&d, &["run", "end", &run, "--cost", "3.5"], "");
+    assert!(ok, "{err}");
+    let lines = runs_lines(&j);
+    assert_eq!(lines.len(), 2, "re-appended once");
+    assert_eq!(lines[1]["run"], run.as_str());
+    assert_eq!(lines[1]["cost"], 3.5);
+    assert!(j.join("chunks.json").exists(), "crew wrote the chunk index");
 }
