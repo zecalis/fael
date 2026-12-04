@@ -59,8 +59,11 @@ fn repo() -> (PathBuf, String) {
 }
 
 fn journal(d: &Path) -> PathBuf {
-    PathBuf::from(git(d, &["rev-parse", "--path-format=absolute", "--git-common-dir"]))
-        .join("fael")
+    PathBuf::from(git(
+        d,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    ))
+    .join("fael")
 }
 
 fn work_runs(j: &Path) -> Vec<serde_json::Value> {
@@ -127,7 +130,11 @@ fn start_stop_done_round_trips_the_contract_files() {
     assert_eq!(live["cost"], 1.25);
     assert_eq!(live["client"], "opencode");
 
-    let (ok, _, err) = fael(&d, &["chunk", "done", &uid, "shipped x", "--left", "none"], "");
+    let (ok, _, err) = fael(
+        &d,
+        &["chunk", "done", &uid, "shipped x", "--left", "none"],
+        "",
+    );
     assert!(ok, "{err}");
     assert!(work_runs(&j).is_empty(), "done drops the live run");
     let lines = runs_lines(&j);
