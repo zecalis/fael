@@ -105,7 +105,13 @@ fn repo() -> (PathBuf, PathBuf) {
 }
 
 fn no_sqlite(j: &Path) {
-    for f in ["crew.db", "crew.db-wal", "crew.db-shm", "fael.db", "work.json-wal"] {
+    for f in [
+        "crew.db",
+        "crew.db-wal",
+        "crew.db-shm",
+        "fael.db",
+        "work.json-wal",
+    ] {
         assert!(!j.join(f).exists(), "{f} must not appear");
     }
 }
@@ -140,7 +146,10 @@ fn edit_with_work_json_spawns_no_git_and_opens_no_sqlite() {
     let seen = spawns(
         &d,
         &["hook", "edit"],
-        &format!(r#"{{"cwd":"{}","session":"ses_b1","files":["f1"]}}"#, d.display()),
+        &format!(
+            r#"{{"cwd":"{}","session":"ses_b1","files":["f1"]}}"#,
+            d.display()
+        ),
     );
     assert!(seen.is_empty(), "fael hook edit:\n{}", seen.join("\n"));
     no_sqlite(&j);

@@ -1,12 +1,9 @@
 //! crew's writer for the fael-owned work context (§5a) + run history (§5b).
-//! Own copy of the v1 types — this module must not import fael_core (crate-cut).
-//! Verbs sync after their commit; file ops are best-effort and idempotent, so a
-//! retry never double-records (history dedupes on run id, upsert keeps notes/drift).
-
-use rusqlite::Connection;
-use std::path::{Path, PathBuf};
+//! Own v1 copy, no fael_core import (crate-cut); verbs sync after commit, best-effort and idempotent.
 
 use super::store::Store;
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
 
 fn work_path(dir: &Path) -> PathBuf {
     dir.join("work.json")
@@ -16,8 +13,7 @@ fn runs_path(dir: &Path) -> PathBuf {
     dir.join("runs.jsonl")
 }
 
-// Duplicated from fael_core::work_file — keep the shape in sync (§5a/5b).
-// Container-level default: unknown shapes read as empty, never an error.
+// Own v1 copy (shape §5a/5b); missing fields default, never an error.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Default)]
 #[serde(default)]
 struct WorkRun {
@@ -102,6 +98,16 @@ fn read(dir: &Path) -> WorkFile {
     })
 }
 
+fn tmp_name(dir: &Path) -> PathBuf {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    dir.join(format!(".fael-tmp-{}-{ns}-{n}", std::process::id()))
+}
+
 fn write_locked(dir: &Path, wf: &WorkFile) -> bool {
     let Ok(guard) = std::fs::OpenOptions::new()
         .create(true)
@@ -115,7 +121,7 @@ fn write_locked(dir: &Path, wf: &WorkFile) -> bool {
     let Ok(bytes) = serde_json::to_vec_pretty(wf) else {
         return false;
     };
-    let tmp = dir.join(format!(".fael-tmp-{}", fael_core::ulid()));
+    let tmp = tmp_name(dir);
     if std::fs::write(&tmp, bytes).is_err() {
         return false;
     }
@@ -147,37 +153,42 @@ fn lines(s: Option<String>) -> Vec<String> {
         .collect()
 }
 
+/// One live db row as a file row (cols 0-14 of the run+chunk join below).
+fn work_run(r: &rusqlite::Row) -> rusqlite::Result<WorkRun> {
+    Ok(WorkRun {
+        run: r.get(0)?,
+        chunk: r.get(1)?,
+        title: r.get(2).unwrap_or_default(),
+        scope: lines(r.get(3)?),
+        branch: r.get(4)?,
+        base: r.get(5).unwrap_or(None),
+        worktree: r.get(6)?,
+        session: r.get(7)?,
+        client: r.get(8)?,
+        model: r.get(9)?,
+        cost: r.get(10)?,
+        last_seen: r.get(11)?,
+        touched: lines(r.get(12)?),
+        doing: r.get(13)?,
+        started: r.get(14).unwrap_or_default(),
+        ..Default::default()
+    })
+}
+
+const RUN_COLS: &str = "r.start, c.uid, c.title, c.scope, r.branch, r.base, r.worktree, r.session, r.client, r.model, r.cost, r.last_seen, r.touched, r.touch_msg, r.started";
+
 /// Live db rows for `cond` as file rows (drift/notes stay as the file holds them).
 fn collect_live(conn: &Connection, cond: &str, args: &[&dyn rusqlite::ToSql]) -> Vec<WorkRun> {
     let sql = format!(
-        "SELECT r.start, c.uid, c.title, c.scope, r.branch, r.base, r.worktree, r.session, r.client, r.model, r.cost, r.last_seen, r.touched, r.touch_msg, r.started FROM run r JOIN chunk c ON c.id = r.chunk WHERE {cond} ORDER BY r.id"
+        "SELECT {RUN_COLS} FROM run r JOIN chunk c ON c.id = r.chunk WHERE {cond} ORDER BY r.id"
     );
     let mut q = match conn.prepare(&sql) {
         Ok(q) => q,
         Err(_) => return vec![],
     };
-    q.query_map(args, |r| {
-        Ok(WorkRun {
-            run: r.get(0)?,
-            chunk: r.get(1)?,
-            title: r.get(2).unwrap_or_default(),
-            scope: lines(r.get(3)?),
-            branch: r.get(4)?,
-            base: r.get(5).unwrap_or(None),
-            worktree: r.get(6)?,
-            session: r.get(7)?,
-            client: r.get(8)?,
-            model: r.get(9)?,
-            cost: r.get(10)?,
-            last_seen: r.get(11)?,
-            touched: lines(r.get(12)?),
-            doing: r.get(13)?,
-            started: r.get(14).unwrap_or_default(),
-            ..Default::default()
-        })
-    })
-    .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
-    .unwrap_or_default()
+    q.query_map(args, work_run)
+        .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+        .unwrap_or_default()
 }
 
 /// One run the db holds ended, with its chunk key for the history predicates.
@@ -188,31 +199,17 @@ struct EndedRow {
     chunk_id: i64,
 }
 
-fn ended_at(conn: &Connection, now: &str) -> Vec<EndedRow> {
-    let mut q = match conn.prepare("SELECT r.start, c.uid, c.title, c.scope, r.branch, r.base, r.worktree, r.session, r.client, r.model, r.cost, r.last_seen, r.touched, r.touch_msg, r.started, r.ended, r.pr, c.id FROM run r JOIN chunk c ON c.id = r.chunk WHERE r.ended = ?1 ORDER BY r.id") {
+fn ended_where(conn: &Connection, cond: &str, args: &[&dyn rusqlite::ToSql]) -> Vec<EndedRow> {
+    let sql = format!(
+        "SELECT {RUN_COLS}, r.ended, r.pr, c.id FROM run r JOIN chunk c ON c.id = r.chunk WHERE {cond} ORDER BY r.id"
+    );
+    let mut q = match conn.prepare(&sql) {
         Ok(q) => q,
         Err(_) => return vec![],
     };
-    q.query_map([now], |r| {
+    q.query_map(args, |r| {
         Ok(EndedRow {
-            run: WorkRun {
-                run: r.get(0)?,
-                chunk: r.get(1)?,
-                title: r.get(2).unwrap_or_default(),
-                scope: lines(r.get(3)?),
-                branch: r.get(4)?,
-                base: r.get(5).unwrap_or(None),
-                worktree: r.get(6)?,
-                session: r.get(7)?,
-                client: r.get(8)?,
-                model: r.get(9)?,
-                cost: r.get(10)?,
-                last_seen: r.get(11)?,
-                touched: lines(r.get(12)?),
-                doing: r.get(13)?,
-                started: r.get(14).unwrap_or_default(),
-                ..Default::default()
-            },
+            run: work_run(r)?,
             ended: r.get(15)?,
             pr: r.get(16)?,
             chunk_id: r.get(17)?,
@@ -220,6 +217,14 @@ fn ended_at(conn: &Connection, now: &str) -> Vec<EndedRow> {
     })
     .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
     .unwrap_or_default()
+}
+
+fn ended_at(conn: &Connection, now: &str) -> Vec<EndedRow> {
+    ended_where(conn, "r.ended = ?1", &[&now])
+}
+
+fn ended_one(conn: &Connection, id: &str) -> Option<EndedRow> {
+    ended_where(conn, "r.start = ?1 AND r.ended IS NOT NULL", &[&id]).pop()
 }
 
 /// `after_handoff`: the chunk is after one whose agent done/review word predates the run.
@@ -232,10 +237,23 @@ fn run_done(conn: &Connection, uid: &str, started: &str, ended: &str) -> bool {
     conn.query_row("SELECT EXISTS(SELECT 1 FROM event e WHERE e.chunk_uid = ?1 AND e.by = 'agent' AND e.to_state IN ('done', 'review') AND julianday(e.at) >= julianday(?2) AND julianday(e.at) <= julianday(?3))", rusqlite::params![uid, started, ended], |r| r.get(0)).unwrap_or(false)
 }
 
-/// Runs the db holds ended at `now`: drop them from the file, append one history
-/// line each. Runs already in runs.jsonl are dropped without re-appending.
+/// Runs the db holds ended: drop them from the file, append one history line
+/// each (already-recorded runs are dropped without re-appending).
 fn record_ends(conn: &Connection, dir: &Path, now: &str) {
-    let ended = ended_at(conn, now);
+    let mut ended = ended_at(conn, now);
+    // Reconcile: a file run the db holds ended never stays listed — heals a
+    // crash between the file write and the history append, or a missed site.
+    let mut seen: std::collections::BTreeSet<String> =
+        ended.iter().map(|e| e.run.run.clone()).collect();
+    for id in read(dir).runs.iter().map(|r| r.run.clone()) {
+        if seen.contains(&id) {
+            continue;
+        }
+        if let Some(e) = ended_one(conn, &id) {
+            seen.insert(id);
+            ended.push(e);
+        }
+    }
     if ended.is_empty() {
         return;
     }
@@ -265,7 +283,6 @@ fn record_ends(conn: &Connection, dir: &Path, now: &str) {
             client: e.run.client.clone(),
             model: e.run.model.clone(),
             cost: e.run.cost,
-            ..Default::default()
         };
         if let Ok(line) = serde_json::to_string(&h) {
             fresh.push(line);
@@ -295,8 +312,7 @@ impl Store {
         self.dir.clone()
     }
 
-    /// After a commit that started (or retried) run R: bind its live rows, and
-    /// record any run this start ended (takeovers, orphans).
+    /// After a start commit: bind run R's live rows, record runs this start ended.
     pub fn sync_start(&self, run: &str, now: &str) {
         let Some(dir) = self.wf_dir() else { return };
         for r in collect_live(&self.conn, "r.start = ?1 AND r.ended IS NULL", &[&run]) {
