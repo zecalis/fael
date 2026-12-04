@@ -6,7 +6,11 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 pub fn run(args: &[&str], stdin: &str) -> Result<String, String> {
-    run_in(&std::env::current_dir().unwrap_or_else(|_| ".".into()), args, stdin)
+    run_in(
+        &std::env::current_dir().unwrap_or_else(|_| ".".into()),
+        args,
+        stdin,
+    )
 }
 
 pub fn run_in(dir: &std::path::Path, args: &[&str], stdin: &str) -> Result<String, String> {
@@ -85,8 +89,7 @@ pub fn held_done_checked(
     full.extend(refs.iter().copied());
     // exit 1 is the gate itself: read the envelope from stdout either way.
     let dir = std::env::current_dir().unwrap_or_else(|_| ".".into());
-    let (_, out, _) =
-        run_raw(&dir, &full, &stdin).map_err(|e| format!("held --json: {e}"))?;
+    let (_, out, _) = run_raw(&dir, &full, &stdin).map_err(|e| format!("held --json: {e}"))?;
     let v: serde_json::Value =
         serde_json::from_str(&out).map_err(|e| format!("held --json unparseable: {e}"))?;
     let refused = v

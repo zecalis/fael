@@ -60,7 +60,10 @@ fn scope_open_issue_prints_its_id_in_the_start_brief() {
             .success()
     );
     let issue = row(&d, &["add", "issue", "scope bug", "--files", "a.rs"]);
-    let (ok, uid, err) = fael(&d, &["chunk", "add", "fix", "--brief", "b", "--scope", "a.rs"]);
+    let (ok, uid, err) = fael(
+        &d,
+        &["chunk", "add", "fix", "--brief", "b", "--scope", "a.rs"],
+    );
     assert!(ok, "{err}");
     let uid = uid.trim().to_string();
     let (ok, brief, err) = fael(&d, &["chunk", "start", &uid, "--run", "R"]);

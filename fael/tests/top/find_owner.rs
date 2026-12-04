@@ -193,7 +193,11 @@ fn chunk_show_names_the_repo_that_owns_the_uid() {
     let (here, there) = (repo(), repo());
     let state = std::env::temp_dir().join(format!("fael-find-owner-{}", fael_core::ulid()));
     add(&here, "a row of this repo");
-    let (ok, uid, err) = fael_shared(&there, &state, &["chunk", "add", "Post", "--brief", "Write it"]);
+    let (ok, uid, err) = fael_shared(
+        &there,
+        &state,
+        &["chunk", "add", "Post", "--brief", "Write it"],
+    );
     assert!(ok, "{err}");
     let uid = uid.trim();
     let (ok, _, err) = fael_shared(&here, &state, &["chunk", "show", uid]);

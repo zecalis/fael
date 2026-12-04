@@ -8,7 +8,8 @@ fn readonly(db: &std::path::Path) -> Option<rusqlite::Connection> {
     if !db.exists() {
         return None;
     }
-    let c = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let c = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .ok()?;
     c.busy_timeout(std::time::Duration::from_secs(10)).ok()?;
     Some(c)
 }

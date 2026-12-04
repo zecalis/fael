@@ -35,8 +35,7 @@ fn drifted<'a>(log: &'a Log, root: &Path) -> Vec<(usize, &'a Row)> {
         return vec![];
     };
     let commits = parse(&out);
-    rows
-        .into_iter()
+    rows.into_iter()
         .map(|(r, ms)| (moved(r, ms, &commits), r))
         .filter(|(n, _)| *n >= DRIFT_COMMITS)
         .collect()

@@ -23,11 +23,7 @@ pub(super) fn guard(conn: &Connection) -> Result<(), String> {
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| {
             for i in 0..ctx.len() {
-                if let Some(what) = ctx
-                    .get::<Option<String>>(i)?
-                    .as_deref()
-                    .and_then(secret)
-                {
+                if let Some(what) = ctx.get::<Option<String>>(i)?.as_deref().and_then(secret) {
                     return Ok(Some(what));
                 }
             }
@@ -91,11 +87,9 @@ fn secret(s: &str) -> Option<&'static str> {
     }
     s.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
         .find_map(|tok| {
-            PREFIXES
-                .iter()
-                .find(|(p, _)| {
-                    tok.starts_with(p) && (tok.len() >= p.len() + 16 || *p == "-----BEGIN")
-                })
+            PREFIXES.iter().find(|(p, _)| {
+                tok.starts_with(p) && (tok.len() >= p.len() + 16 || *p == "-----BEGIN")
+            })
         })
         .map(|(_, what)| *what)
 }
