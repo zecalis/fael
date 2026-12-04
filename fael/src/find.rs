@@ -210,9 +210,10 @@ pub(super) fn show(
         return Ok((vec![], String::new()));
     }
     if a.has("json") {
-        // JSON stays the row shape (consumers dedupe by id) — the branch tag
-        // is a list-display feature, like titles
-        let text: String = rows.iter().map(|r| r.to_line() + "\n").collect();
+        // JSON stays one object per line (consumers dedupe by id) — the branch tag
+        // is a list-display feature, like titles. Ledger/1 (contract 5d) adds
+        // `state` + `closed_why` beside the row, never a second rule.
+        let text = core::json_lines(log, rows);
         print!("{text}");
         if let Some(n) = core::json_note(rows, budget) {
             eprintln!("fael: {n}");
@@ -237,7 +238,7 @@ pub(super) fn show(
 /// without knowing a flag for it (chunk 4). Silent when nobody cites it.
 fn show_one(a: &Args, log: &Log, row: &Row, branch_of: &crate::journal::BranchMap) -> String {
     let mut text = if a.has("json") {
-        row.to_line() + "\n"
+        core::json_line(log, row) + "\n"
     } else {
         crate::journal::tag(core::render_full(log, &[row], 10_000), branch_of)
     };

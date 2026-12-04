@@ -59,7 +59,8 @@ pub(crate) fn pull(
         }
     }
     if json {
-        let text = found.iter().map(|r| format!("{}\n", r.to_line())).collect();
+        let rows: Vec<&core::Row> = found.iter().collect();
+        let text = core::json_lines(&log, &rows);
         let shown = found.iter().map(|r| r.id.clone()).collect();
         return Pulled {
             text,

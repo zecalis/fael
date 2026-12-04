@@ -88,6 +88,19 @@ fn run(argv: Vec<String>) -> Result<ExitCode, String> {
         println!("fael {}{git}", env!("CARGO_PKG_VERSION"));
         return Ok(ExitCode::SUCCESS);
     }
+    // hidden: `fael version --json` (contract 5h) — the compatibility surface
+    // crew reads instead of parsing `--version` prose. Never in default help.
+    if matches!(argv.as_slice(), [v, j] if (v == "--version" || v == "-v" || v == "-V") && j == "--json")
+    {
+        println!(
+            "{}",
+            serde_json::json!({
+                "fael": env!("CARGO_PKG_VERSION"),
+                "contracts": {"work": 1, "runs": 1, "ledger": 1, "held": 1},
+            })
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
     // `fael help`, `fael --help`, `fael -h`, `fael <cmd> --help` — usage on
     // stdout, exit 0; with a command it shows only that command's section
     // after `--` it is text, not a flag: `fael add note --files a.rs -- -h`
@@ -119,7 +132,7 @@ fn run(argv: Vec<String>) -> Result<ExitCode, String> {
         ("kickoff", [] | [_]) => find::kickoff(&a, rest.first()).map(|()| ExitCode::SUCCESS),
         ("mv", [old, new]) => mv::mv(&a, old, new).map(|()| ExitCode::SUCCESS),
         // hidden: what fael-crew asks for mid-`chunk start|done` (see held.rs)
-        ("held", [kind]) => held::cmd(kind, a.one("since")),
+        ("held", [kind]) => held::cmd(kind, a.one("since"), a.has("json")),
         // hidden: the open rows as markdown files (see vault.rs, issue 01M8BDGV)
         ("vault", rest) => vault::cmd(&a, rest).map(|()| ExitCode::SUCCESS),
         ("restore", [] | [_]) => restore::restore(&repo()?, &a, rest.first().map(String::as_str))
