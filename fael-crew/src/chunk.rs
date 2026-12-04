@@ -1,6 +1,5 @@
-//! The chunk contract (SPEC-fael-board §1): each command is one `BEGIN IMMEDIATE`, writes an
-//! `event` row, and a transition the table does not allow is rejected with the command that
-//! makes it valid.
+//! The chunk contract (SPEC-fael-board §1): each command is one `BEGIN IMMEDIATE`,
+//! writes an `event` row, and names the command that makes a rejected transition valid.
 
 use super::lookup::{label, lookup, no_chunk};
 use super::state_hint::way_on;
@@ -396,6 +395,7 @@ impl Store {
         let tx = tx(self)?;
         let text = edit_in(&tx, uid, f, now)?;
         tx.commit().map_err(err)?;
+        self.sync_drift(uid);
         Ok(text)
     }
 

@@ -182,7 +182,9 @@ impl Store {
                 here.now,
             )?;
         }
-        tx.commit().map_err(err)
+        tx.commit().map_err(err)?;
+        self.sync_touch(uid);
+        Ok(())
     }
 
     /// Files `uid` just touched that a live partner also holds — the same
