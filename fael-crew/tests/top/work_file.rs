@@ -118,10 +118,14 @@ fn start_stop_done_round_trips_the_contract_files() {
     assert_eq!(live["session"], "ses_wf1");
     let run = live["run"].as_str().unwrap().to_string();
 
-    let stop = format!(
-        r#"{{"cwd":"{}","session":"ses_wf1","model":"opencode-go/m","cost":1.25,"client":"opencode"}}"#,
-        d.display()
-    );
+    let stop = serde_json::json!({
+        "cwd": d.display().to_string(),
+        "session": "ses_wf1",
+        "model": "opencode-go/m",
+        "cost": 1.25,
+        "client": "opencode",
+    })
+    .to_string();
     let (ok, _, err) = fael(&d, &["hook", "stop"], &stop);
     assert!(ok, "{err}");
     let live = &work_runs(&j)[0];
