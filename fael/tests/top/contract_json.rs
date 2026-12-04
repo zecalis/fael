@@ -15,7 +15,7 @@ fn state_env(c: &mut Command, dir: &Path) {
     c.env("FAEL_STATE_DIR", root.join("state"));
 }
 
-fn fael(dir: &Path, args: &[&str], stdin: &str) -> (bool, String, String) {
+pub(crate) fn fael_out(dir: &Path, args: &[&str], stdin: &str) -> std::process::Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_fael"));
     c.args(args).current_dir(dir);
     state_env(&mut c, dir);
@@ -30,7 +30,11 @@ fn fael(dir: &Path, args: &[&str], stdin: &str) -> (bool, String, String) {
     if !stdin.is_empty() {
         c.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
     }
-    let o = c.wait_with_output().unwrap();
+    c.wait_with_output().unwrap()
+}
+
+pub(crate) fn fael(dir: &Path, args: &[&str], stdin: &str) -> (bool, String, String) {
+    let o = fael_out(dir, args, stdin);
     let s = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
     (o.status.success(), s(&o.stdout), s(&o.stderr))
 }
@@ -47,7 +51,7 @@ fn git(d: &Path, args: &[&str]) {
     );
 }
 
-fn repo() -> PathBuf {
+pub(crate) fn repo() -> PathBuf {
     let d = std::env::temp_dir().join(format!("fael-contract-json-{}", fael_core::ulid()));
     std::fs::create_dir_all(d.join("src")).unwrap();
     for args in [
@@ -63,7 +67,7 @@ fn repo() -> PathBuf {
 }
 
 /// `add` an issue on its own file; returns the new row's id (stdout's first token).
-fn add_issue(d: &Path, file: &str, text: &str) -> String {
+pub(crate) fn add_issue(d: &Path, file: &str, text: &str) -> String {
     let (ok, out, err) = fael(d, &["add", "issue", text, "--files", file], "");
     assert!(ok, "{err}");
     out.split_whitespace().next().unwrap().to_string()
@@ -131,9 +135,17 @@ fn held_done_json_stdin_json_object() {
     // a present-but-wrong-typed field rejects fail-closed — dropping `linked`
     // would pass the gate with an open linked issue still out
     let bad = format!("{{\"files\":[\"src/a.rs\"],\"linked\":{linked:?}}}");
-    let (ok, out, err) = fael(&d, &["held", "done", "--json"], &bad);
-    assert!(!ok, "wrong-typed linked must reject: {out}{err}");
-    assert!(err.contains("must be an array of strings"), "{err}");
+    let o = fael_out(&d, &["held", "done", "--json"], &bad);
+    assert_eq!(o.status.code(), Some(2), "wrong-typed linked must reject");
+    assert!(o.stderr.is_empty(), "the verdict rides stdout");
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("one JSON object");
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap()
+            .contains("must be an array of strings"),
+        "{v}"
+    );
 }
 
 /// 5c: `held start --json` is the same envelope and never a gate — nothing
@@ -255,4 +267,63 @@ fn version_json_names_contracts() {
 
     let (ok, human, _) = fael(&d, &["--version"], "");
     assert!(ok && human.starts_with("fael "), "{human}");
+}
+
+/// 5d: several ids in one call ride the `many` path — every row carries state.
+#[test]
+fn find_json_many_ids_each_row_carries_state() {
+    let d = repo();
+    let open = add_issue(&d, "src/a.rs", "many path open bug");
+    let shut = add_issue(&d, "src/a.rs", "many path shut bug");
+    let (ok, _, err) = fael(
+        &d,
+        &[
+            "close",
+            &shut,
+            "stale cache -> invalidate on mtime; guard `src/a.rs`",
+        ],
+        "",
+    );
+    assert!(ok, "{err}");
+    let (ok, out, err) = fael(&d, &["find", &open, &shut, "--all", "--json"], "");
+    assert!(ok, "{err}");
+    let rows: Vec<serde_json::Value> = out
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 2, "{out}");
+    for r in &rows {
+        let want = if r["id"] == serde_json::json!(open) {
+            "open"
+        } else {
+            "closed"
+        };
+        assert_eq!(r["state"], serde_json::json!(want), "{r}");
+        assert_eq!(r["closed_why"].is_null(), want == "open", "{r}");
+    }
+}
+
+/// 5h: the floor check runs from anywhere — outside a git repo too — and an
+/// extra argument is refused, not swallowed.
+#[test]
+fn version_json_works_outside_a_repo_and_refuses_extras() {
+    let d = std::env::temp_dir().join(format!("fael-contract-json-norepo-{}", fael_core::ulid()));
+    std::fs::create_dir_all(&d).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_fael"))
+        .args(["version", "--json"])
+        .current_dir(&d)
+        .env("FAEL_STATE_DIR", d.join("state"))
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("one JSON object");
+    assert_eq!(v["contracts"]["ledger"], 1, "{v}");
+
+    let o = Command::new(env!("CARGO_BIN_EXE_fael"))
+        .args(["version", "bogus"])
+        .current_dir(&d)
+        .env("FAEL_STATE_DIR", d.join("state"))
+        .output()
+        .unwrap();
+    assert!(!o.status.success(), "version <arg> must not pass silently");
 }

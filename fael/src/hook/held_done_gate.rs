@@ -83,13 +83,10 @@ pub(crate) fn unlinked_open<'a>(
         .collect()
 }
 
-/// Refuse text when linked issues are still open, with one copyable
-/// `fael close <id> "..."` per row. None = the gate passes.
-pub(crate) fn gate_error(log: &core::Log, linked: &[String]) -> Option<String> {
-    let open = linked_open(log, linked);
-    if open.is_empty() {
-        return None;
-    }
+/// Refuse text for linked issues that are still open, with one copyable
+/// `fael close <id> "..."` per row. Takes the rows `linked_open` found, so the
+/// verdict and its text can never disagree.
+pub(crate) fn gate_text(open: &[&core::Row]) -> String {
     let mut s = String::from("linked issues still open — close each before done:\n");
     for r in open {
         s.push_str(&format!(
@@ -99,62 +96,87 @@ pub(crate) fn gate_error(log: &core::Log, linked: &[String]) -> Option<String> {
             r.id
         ));
     }
-    Some(s)
-}
-
-/// Warn text for open unlinked issues on the touched files and the chunk's scope.
-/// Empty when none — a hint, never a refusal.
-pub(crate) fn warn_text(log: &core::Log, files: &[String], linked: &[String]) -> String {
-    let found = unlinked_open(log, files, linked);
-    let mut s = String::new();
-    for r in found.iter().take(START_ISSUES_MAX) {
-        s.push_str(&format!(
-            "warn: open issue {} \"{}\" on {} not linked to this chunk — fael find {}\n",
-            r.id,
-            r.title.clone().unwrap_or_else(|| r.display_title()),
-            r.files.join(","),
-            r.id
-        ));
-    }
-    if found.len() > START_ISSUES_MAX {
-        s.push_str(&format!(
-            "+{} more: fael find --files {} --kind issue\n",
-            found.len() - START_ISSUES_MAX,
-            files.join(",")
-        ));
-    }
     s
 }
 
-/// Most issues `chunk start` and `chunk done` name; the rest ride a count and the find line.
+/// One entry per open unlinked issue on the touched files and the chunk's scope
+/// (capped, then one `+N more` entry). Empty when none — a hint, never a refusal.
+/// Each element is a whole line, no newline: `--json` carries them as `warnings[]`.
+pub(crate) fn warn_lines(log: &core::Log, files: &[String], linked: &[String]) -> Vec<String> {
+    let found = unlinked_open(log, files, linked);
+    let mut out: Vec<String> = found
+        .iter()
+        .take(START_ISSUES_MAX)
+        .map(|r| {
+            format!(
+                "warn: open issue {} \"{}\" on {} not linked to this chunk — fael find {}",
+                r.id,
+                r.title.clone().unwrap_or_else(|| r.display_title()),
+                r.files.join(","),
+                r.id
+            )
+        })
+        .collect();
+    if found.len() > START_ISSUES_MAX {
+        out.push(more_line(found.len(), files));
+    }
+    out
+}
+
+fn more_line(found: usize, files: &[String]) -> String {
+    format!(
+        "+{} more: fael find --files {} --kind issue",
+        found - START_ISSUES_MAX,
+        files.join(",")
+    )
+}
+
+/// `warn_lines`, one per line.
+pub(crate) fn warn_text(log: &core::Log, files: &[String], linked: &[String]) -> String {
+    lines_text(&warn_lines(log, files, linked))
+}
+
+fn lines_text(lines: &[String]) -> String {
+    lines.iter().map(|l| format!("{l}\n")).collect()
+}
+
 const START_ISSUES_MAX: usize = 5;
 
-/// `chunk start`: the open issues on files under the scope that the chunk does not
-/// link, newest first, each with the call that links it; `{uid}` is the caller's
-/// to fill. Empty when none. A fact list — fael never says an issue is the
-/// chunk's to fix.
-pub(crate) fn start_text(log: &core::Log, scope: &[String], linked: &[String]) -> String {
+/// `chunk start`: one entry per open issue on files under the scope that the chunk
+/// does not link, newest first, each with the call that links it; `{uid}` is the
+/// caller's to fill. Empty when none. A fact list — fael never says an issue is the
+/// chunk's to fix. No header, no newline: `--json` carries them as `warnings[]`.
+pub(crate) fn start_lines(log: &core::Log, scope: &[String], linked: &[String]) -> Vec<String> {
     let found = unlinked_open(log, scope, linked);
-    if found.is_empty() {
+    let mut out: Vec<String> = found
+        .iter()
+        .rev()
+        .take(START_ISSUES_MAX)
+        .map(|r| {
+            format!(
+                "- {} \"{}\" — link: fael chunk edit {{uid}} --issue +{}",
+                r.id,
+                r.title.clone().unwrap_or_else(|| r.display_title()),
+                r.id
+            )
+        })
+        .collect();
+    if found.len() > START_ISSUES_MAX {
+        out.push(more_line(found.len(), scope));
+    }
+    out
+}
+
+/// `start_lines` under their header; empty when none.
+pub(crate) fn start_text(log: &core::Log, scope: &[String], linked: &[String]) -> String {
+    let lines = start_lines(log, scope, linked);
+    if lines.is_empty() {
         return String::new();
     }
-    let mut s = String::from("\nopen issues on this scope (not linked):\n");
-    for r in found.iter().rev().take(START_ISSUES_MAX) {
-        s.push_str(&format!(
-            "- {} \"{}\" — link: fael chunk edit {{uid}} --issue +{}\n",
-            r.id,
-            r.title.clone().unwrap_or_else(|| r.display_title()),
-            r.id
-        ));
-    }
-    if found.len() > START_ISSUES_MAX {
-        s.push_str(&format!(
-            "+{} more: fael find --files {} --kind issue\n",
-            found.len() - START_ISSUES_MAX,
-            scope.join(",")
-        ));
-    }
-    s
+    format!(
+        "\nopen issues on this scope (not linked):\n{}",
+        lines_text(&lines)
+    )
 }
 
 #[cfg(test)]
@@ -200,14 +222,14 @@ mod tests {
         let ids = vec![open.id.clone(), shut.id.clone(), "01MISSING".into()];
         let found = linked_open(&log, &ids);
         assert_eq!(found, vec![&open]);
-        let err = gate_error(&log, &ids).unwrap();
+        let err = gate_text(&found);
         assert!(
             err.contains(&format!("fael close {} \"...\"", open.id)),
             "{err}"
         );
         assert!(!err.contains(&shut.id), "{err}");
-        assert!(gate_error(&log, std::slice::from_ref(&shut.id)).is_none());
-        assert!(gate_error(&log, &[]).is_none());
+        assert!(linked_open(&log, std::slice::from_ref(&shut.id)).is_empty());
+        assert!(linked_open(&log, &[]).is_empty());
     }
 
     #[test]
@@ -251,5 +273,37 @@ mod tests {
             "{t}"
         );
         assert!(start_text(&log, &["x/".to_string()], &[]).is_empty());
+    }
+
+    #[test]
+    fn lines_are_whole_entries_and_text_is_their_join() {
+        let rows: Vec<Row> = (0..7)
+            .map(|i| issue(&format!("01ISS{i:023}"), "w/a.rs"))
+            .collect();
+        let log = Log {
+            rows,
+            ..Log::default()
+        };
+        let scope = vec!["w/".to_string()];
+        for lines in [
+            warn_lines(&log, &scope, &[]),
+            start_lines(&log, &scope, &[]),
+        ] {
+            // five entries then the one `+N more` entry; no header, blank or newline
+            assert_eq!(lines.len(), START_ISSUES_MAX + 1, "{lines:?}");
+            assert!(lines.iter().all(|l| !l.is_empty() && !l.contains('\n')));
+            assert!(lines[START_ISSUES_MAX].starts_with("+2 more:"), "{lines:?}");
+        }
+        assert!(
+            warn_lines(&log, &scope, &[])
+                .iter()
+                .take(5)
+                .all(|l| l.starts_with("warn: "))
+        );
+        assert_eq!(
+            warn_text(&log, &scope, &[]),
+            lines_text(&warn_lines(&log, &scope, &[]))
+        );
+        assert!(start_lines(&log, &["x/".to_string()], &[]).is_empty());
     }
 }

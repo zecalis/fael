@@ -8,7 +8,8 @@
 //! text; a done with linked issues still open is an error naming each `fael close`.
 //! With `--json` stdout is exactly one object
 //! `{v:1, text, warnings[], gate:{refused, unclosed[]}}` (contract 5c) and a gate
-//! refusal keeps exit 1; stdin also accepts one JSON object
+//! refusal keeps exit 1; a call that fails before any verdict (bad stdin, no repo) prints the
+//! same object with an added `error` string and exits 2; stdin also accepts one JSON object
 //! `{files[], scope[], linked[], since?}` beside the marker lines.
 
 use crate::{core, hook};
@@ -16,7 +17,24 @@ use std::collections::HashSet;
 use std::io::Read;
 use std::process::ExitCode;
 
+/// Exit code of a `--json` call that failed before any verdict (bad stdin, no
+/// repo): distinct from the gate's exit 1, so a caller never mistakes one for the other.
+const EXIT_INPUT: u8 = 2;
+
 pub(crate) fn cmd(kind: &str, since: Option<String>, json: bool) -> Result<ExitCode, String> {
+    match run(kind, since, json) {
+        // the machine shape keeps stdout one object even when the call itself fails
+        Err(error) if json => {
+            let mut v: serde_json::Value = envelope(String::new(), &[], false, &[]);
+            v["error"] = error.into();
+            println!("{v}");
+            Ok(ExitCode::from(EXIT_INPUT))
+        }
+        other => other,
+    }
+}
+
+fn run(kind: &str, since: Option<String>, json: bool) -> Result<ExitCode, String> {
     let r = crate::repo()?;
     let mut raw = String::new();
     std::io::stdin()
@@ -29,41 +47,38 @@ pub(crate) fn cmd(kind: &str, since: Option<String>, json: bool) -> Result<ExitC
             let mut text = contracts(&r, &files);
             text.push_str(&hook::held_start(&r, &files));
             let log = crate::read(&r);
-            let warn = hook::held_done_gate::start_text(&log, &files, &linked);
-            text.push_str(&warn);
+            let warn = hook::held_done_gate::start_lines(&log, &files, &linked);
+            text.push_str(&hook::held_done_gate::start_text(&log, &files, &linked));
             if !json {
                 print!("{text}");
                 return Ok(ExitCode::SUCCESS);
             }
-            println!("{}", json_out(text, &warn, false, &[]));
+            println!("{}", envelope(text, &warn, false, &[]));
         }
         "done" => {
             let since = since.as_deref().and_then(core::ts_ms);
             let log = crate::read(&r);
-            let unclosed: Vec<String> = hook::held_done_gate::linked_open(&log, &linked)
-                .iter()
-                .map(|r| r.id.clone())
-                .collect();
-            if !unclosed.is_empty() {
+            let open = hook::held_done_gate::linked_open(&log, &linked);
+            if !open.is_empty() {
                 if !json {
-                    return Err(hook::held_done_gate::gate_error(&log, &linked)
-                        .expect("linked open rows refuse"));
+                    return Err(hook::held_done_gate::gate_text(&open));
                 }
                 // the machine shape refuses the same way: gate names the rows, exit 1
-                println!("{}", json_out(String::new(), "", true, &unclosed));
+                let unclosed: Vec<String> = open.iter().map(|r| r.id.clone()).collect();
+                println!("{}", envelope(String::new(), &[], true, &unclosed));
                 return Ok(ExitCode::FAILURE);
             }
             let mut text = hook::held_text(&r, &files, since);
             text.push_str(&hook::held_own_notes(&r, since));
             let log = crate::read(&r);
             let both: Vec<String> = files.iter().chain(&scope).cloned().collect();
-            let warn = hook::held_done_gate::warn_text(&log, &both, &linked);
-            text.push_str(&warn);
+            let warn = hook::held_done_gate::warn_lines(&log, &both, &linked);
+            text.push_str(&hook::held_done_gate::warn_text(&log, &both, &linked));
             if !json {
                 print!("{text}");
                 return Ok(ExitCode::SUCCESS);
             }
-            println!("{}", json_out(text, &warn, false, &[]));
+            println!("{}", envelope(text, &warn, false, &[]));
         }
         _ => return Err(format!("held: unknown kind {kind:?} — start|done")),
     }
@@ -112,17 +127,21 @@ fn parse_input(raw: &str) -> Result<HeldInput, String> {
     Ok((files, scope, linked, None))
 }
 
-/// One JSON envelope (contract 5c): the human text, the warn lines beside it,
-/// and the gate verdict — crew branches on the bool, never scans prose.
-fn json_out(text: String, warn: &str, refused: bool, unclosed: &[String]) -> String {
-    let warnings: Vec<&str> = warn.lines().filter(|l| !l.trim().is_empty()).collect();
+/// One JSON envelope (contract 5c): the human text, the warnings as the entries
+/// the gate module built (never re-split from prose), and the gate verdict —
+/// crew branches on the bool, never scans prose.
+fn envelope(
+    text: String,
+    warnings: &[String],
+    refused: bool,
+    unclosed: &[String],
+) -> serde_json::Value {
     serde_json::json!({
         "v": 1,
         "text": text,
         "warnings": warnings,
         "gate": {"refused": refused, "unclosed": unclosed},
     })
-    .to_string()
 }
 
 /// Each open `contract:*` row whose files overlap a started chunk's scope (the board's

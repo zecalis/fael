@@ -13,6 +13,7 @@ mod call_shape;
 mod cli;
 mod close_key;
 mod contract_json;
+mod contract_json_held;
 mod crew_missing;
 mod doc_refs;
 mod doctor_branch_gone;
