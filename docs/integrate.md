@@ -225,6 +225,32 @@ the same one. Every worktree of a clone shares one journal, so a row filed in on
 in all of them, and `fael doctor` flags local branches whose PR already merged (`[Merged]`) for
 deletion.
 
+## Work context contract (`work.json` / `runs.jsonl`)
+
+Any workflow tool may write these two files; fael hooks read them and never
+change their shape. Path: `<journal>/work.json` (beside `crew.db`) when the
+checkout has a git journal, else `<root>/.fael/work.json`; `runs.jsonl` sits
+beside it. Every write holds the sibling `work.json.lock` and swaps in a
+renamed temp file. Unknown fields are ignored on read; absent or unparsable
+means no live runs (hooks render nothing, as with no workflow installed).
+
+`work.json` v1: `{"v":1,"runs":[{run, chunk, title, scope[], branch, base,
+worktree, session, client?, model?, cost?, last_seen, touched[], doing?,
+started, drift?:{event, fields[]}, notes:[{id, text, session?, worktree?}]}],
+"updated"}`. Field ownership: the workflow tool writes run lifecycle (bind at
+start, `notes[]` on note, `drift` on brief/scope/title edit, removal at run
+end); hooks update only `last_seen`, `model`, `cost`, `client`, `touched` of
+runs matching (worktree OR session). Hooks never create or remove runs and
+never touch scope, title, branch, base, drift or notes.
+
+`runs.jsonl` v1: one JSON object per line per ended run, appended by the
+workflow tool when it removes the live run: `{"v":1, run, chunk, session?,
+started, ended, pr?, branch?, base, after_handoff, done, client?, model?,
+cost?}`. `after_handoff` (the chunk was after a chunk with an agent hand-off
+written before this run started) and `done` (an agent done/review event fell
+inside the run's span) are computed by the writer from its own state at write
+time. History lines are never rewritten.
+
 ## Rows from another clone
 
 Rows live in the clone's journal (`.git/fael/log/<writer>/`), never in the tree, so a public repo

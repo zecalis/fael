@@ -1,9 +1,8 @@
-//! `fael chunk start <uid> [--run R] [--client C] [--force]` (SPEC §1 run rules, §4 pair):
-//! claim the chunk and every chunk paired with it in one `BEGIN IMMEDIATE` — all or none —
-//! insert one run row each under the same R, and hand back what the brief prints.
-//! One worktree is one seat: a live, non-stalled run there from another known session refuses the
-//! start (`--force --because` takes it); a stalled run, the caller's own session's run, or one
-//! whose session (or the caller's) is unknown is an agent that left, so a start ends it.
+//! `fael chunk start <uid>` (SPEC §1 run rules, §4 pair): claim the chunk and every
+//! chunk paired with it in one `BEGIN IMMEDIATE` — all or none — insert one run row
+//! each under the same R, and hand back what the brief prints.
+//! One worktree is one seat: another known session's live, non-stalled run refuses the
+//! start (`--force --because` takes it); anything stalled, own, or unknown is an agent that left.
 
 use super::State;
 use super::agent::unwait;
@@ -272,8 +271,7 @@ fn way_out(why: &str, m: &str) -> String {
     format!("try `fael chunk show {m}`")
 }
 
-/// One run row. `loc` = (worktree, branch, base); `with` = the joint partners, first in
-/// `run.partner`, the rest as JSON in `run.partners` (f3, additive column).
+/// One run row. `loc` = (worktree, branch, base); `with` = the joint partners.
 /// `force_reason` = `--because` trimmed, only on a `--force` start, else NULL.
 fn insert_run(
     tx: &Transaction,
@@ -587,6 +585,7 @@ impl Store {
         // A checkout that moved fails with the recorded seat and no mutation.
         if let Some(reused) = reuse_live(&tx, &first, &ms, o.session.as_deref(), &o.stale, here)? {
             tx.commit().map_err(err)?;
+            self.sync_start(&run, here.now);
             return Ok(reused);
         }
         check_lonely_because(o, uid)?;
@@ -639,6 +638,7 @@ impl Store {
             chunks.push(b);
         }
         tx.commit().map_err(err)?;
+        self.sync_start(&run, here.now);
         Ok(Started {
             run,
             chunks,

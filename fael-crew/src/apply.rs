@@ -1,7 +1,6 @@
 //! `fael chunk apply --json -` (SPEC-fael-board §4): the planner's merge / split / pair /
-//! after as one batch in one `BEGIN IMMEDIATE` — a bad item fails the batch, nothing half
-//! applied. Nothing is deleted: an old chunk becomes `replaced` with `replaced_by` edges,
-//! and every op is an `event` row.
+//! after as one batch in one `BEGIN IMMEDIATE` — a bad item fails the batch. Nothing is
+//! deleted: an old chunk becomes `replaced`, and every op is an `event` row.
 
 use super::State;
 use super::apply_graph::{inherit, replace};
@@ -395,6 +394,7 @@ impl Store {
         }
         batch(&tx, since)?;
         tx.commit().map_err(err)?;
+        self.sync_ends(now);
         Ok(out)
     }
 }

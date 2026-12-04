@@ -17,6 +17,9 @@ type Cols = &'static [(&'static str, &'static str, &'static str)];
 
 pub struct Store {
     pub(super) conn: Connection,
+    /// The journal dir holding this db — where work.json/runs.jsonl live.
+    /// `None` for in-memory stores (tests), which skip all file sync.
+    pub(super) dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +43,9 @@ impl Store {
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
-        Store::init(Connection::open(path).map_err(err)?)
+        let mut s = Store::init(Connection::open(path).map_err(err)?)?;
+        s.dir = path.parent().map(Path::to_path_buf);
+        Ok(s)
     }
 
     /// Read-only open for the core seam (`fael-core::work`): never creates,
@@ -52,7 +57,10 @@ impl Store {
             rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(err)?;
         conn.busy_timeout(Duration::from_secs(10)).map_err(err)?;
-        Ok(Store { conn })
+        Ok(Store {
+            conn,
+            dir: path.parent().map(Path::to_path_buf),
+        })
     }
 
     /// SQLite's `PRAGMA data_version`: moves when another connection commits, so a held
@@ -91,7 +99,7 @@ impl Store {
         // off while a step renames and drops tables (a transaction cannot change it)
         conn.pragma_update(None, "foreign_keys", false)
             .map_err(err)?;
-        let mut s = Store { conn };
+        let mut s = Store { conn, dir: None };
         // a lock step that skips the busy handler (Windows, loaded runner) fails with BUSY
         // although another first open is about to finish: migrate is one transaction, retry it
         while let Err(e) = s.migrate(tables, columns) {

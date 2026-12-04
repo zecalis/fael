@@ -38,6 +38,7 @@ mod state_hint;
 mod status;
 mod store;
 mod touch;
+mod work_file;
 
 pub use agent::{Copy, Outside, RunRow};
 pub use apply::Op;

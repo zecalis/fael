@@ -1,6 +1,5 @@
-//! The agent's half of the contract (SPEC §1): `wait`, `after`, `done` — fenced to the
-//! worktree of the chunk's latest run, each ending its live run in the same transaction —
-//! and the Stop hook's stamp on the live run of its own worktree.
+//! The agent's half (SPEC §1): `wait`, `after`, `done` — fenced to the worktree
+//! of the chunk's latest run, each ending its live run — and the Stop hook's stamp.
 
 use super::State;
 use super::board_math::{under, within};
@@ -9,12 +8,10 @@ use super::shared::unshared;
 use super::store::{Store, err};
 use rusqlite::{Transaction, params};
 
-/// `chunk done --review` words: the review found nothing, fixed what it found, or left a
-/// finding it could not fix (issue 01M4XN3S).
+/// `chunk done --review` verdicts: clean | fixed | failed (issue 01M4XN3S).
 const REVIEWS: &[&str] = &["clean", "fixed", "failed"];
 
-/// Ends the live run; from the run's own worktree it keeps the branch the agent is on now
-/// (it may have switched since start), so board and the app's Talk name the real one.
+/// Ends the live run, keeping the worktree's current branch (it may have moved).
 fn end(tx: &Transaction, chunk: i64, here: &Here) -> Result<usize, String> {
     if let Some(b) = here.branch {
         tx.execute(
@@ -92,13 +89,13 @@ impl Store {
         )
         .map_err(err)?;
         end(&tx, r.id, here)?;
-        tx.commit().map_err(err)
+        tx.commit().map_err(err)?;
+        self.sync_ends(here.now);
+        Ok(())
     }
 
-    /// `fael chunk after <uid> <other> "<why>"`: needs `other` first. A running chunk goes
-    /// back to `open` and its run ends; `blocked` follows from the edge (SPEC §2).
-    /// Mirror of planner-`after` in `apply.rs`: this agent-`after` takes `running`
-    /// and rejects `review`; planner-`after` rejects `running` and takes `review`.
+    /// `fael chunk after <uid> <other> "<why>"`: running chunks go back to `open`,
+    /// their run ends; `blocked` follows (SPEC §2, mirror of planner-`after`).
     pub fn after(&mut self, uid: &str, other: &str, why: &str, here: &Here) -> Result<(), String> {
         let tx = tx(self)?;
         let r = row(&tx, uid)?;
@@ -132,7 +129,9 @@ impl Store {
             Some(&format!("after {other}: {why}")),
             here.now,
         )?;
-        tx.commit().map_err(err)
+        tx.commit().map_err(err)?;
+        self.sync_ends(here.now);
+        Ok(())
     }
 
     /// `fael chunk done "<handoff>" [--pr N | --out <path>]`: with a PR → done (the owner's
@@ -191,7 +190,9 @@ impl Store {
         )
         .map_err(err)?;
         end(&tx, r.id, here)?;
-        tx.commit().map_err(err)
+        tx.commit().map_err(err)?;
+        self.sync_ends(here.now);
+        Ok(())
     }
 
     /// `chunk done` (issue 01M4RRD1K): the branch's real diff becomes the chunk's scope, so a
@@ -411,12 +412,9 @@ impl Store {
         Ok((declared, out))
     }
 
-    /// `fael chunk note <uid> "<text>"`: a word for whoever starts the chunk next — from any
-    /// worktree, the owner too; state and approval stay (unlike `edit`), the next brief prints it.
-    /// On a done chunk it is a follow-up annotation (small post-merge work with no new chunk):
-    /// the outcome stays, `chunk show <uid>` prints the note beside the hand-off; an outcome
-    /// change is still a `done` amend, a new scope a new chunk. Dropped and replaced chunks
-    /// are history and take no note.
+    /// A word for whoever starts the chunk next — from any worktree, the owner too.
+    /// State and approval stay; the next brief prints it. On a done chunk it annotates
+    /// the outcome; dropped/replaced chunks take no note.
     pub fn note(
         &mut self,
         uid: &str,
@@ -427,9 +425,8 @@ impl Store {
         self.note_from(uid, text, now, session, None)
     }
 
-    /// `note` with the writer's worktree recorded: the inbox line leaves out a
-    /// note written from the live run's own worktree — its own checkpoint, which
-    /// the next `chunk start` brief prints anyway (decision 01M88ZGB).
+    /// `note` with the writer's worktree recorded: the inbox skips a note written
+    /// from the live run's own worktree (decision 01M88ZGB).
     pub fn note_from(
         &mut self,
         uid: &str,
@@ -460,7 +457,9 @@ impl Store {
                 rusqlite::params![w, tx.last_insert_rowid()],
             );
         }
-        tx.commit().map_err(err)
+        tx.commit().map_err(err)?;
+        self.sync_note(uid, text, session, worktree);
+        Ok(())
     }
 
     /// Live runs in a worktree, `(uid, title, R)` — what a resumed session holds.

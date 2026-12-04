@@ -59,9 +59,7 @@ impl Owner {
     }
 }
 
-/// Owner commands from the board, never fenced: `answer` (waiting or review → open, the
-/// next start's brief prints it), `accept` (review → done), `drop`, `park`, `unpark`. `by`
-/// writes the event.
+/// Owner board commands, never fenced: `answer`, `accept`, `drop`, `park`, `unpark`.
 pub(super) fn owner_in(
     tx: &Transaction,
     uid: &str,
@@ -122,6 +120,7 @@ impl Store {
         let tx = tx(self)?;
         let changed = owner_in(&tx, uid, cmd, text, "owner", now)?;
         tx.commit().map_err(err)?;
+        self.sync_ends(now);
         Ok(changed)
     }
 
@@ -404,6 +403,7 @@ impl Store {
             .map_err(err)?;
         }
         tx.commit().map_err(err)?;
+        self.sync_ends(now);
         Ok(n)
     }
 }
