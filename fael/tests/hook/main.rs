@@ -68,6 +68,7 @@ mod tags;
 mod turn;
 mod usage_month;
 mod vault_session;
+mod work_budget;
 mod worktree_push;
 mod writer;
 mod writer_dual;

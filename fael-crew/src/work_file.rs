@@ -251,6 +251,7 @@ fn record_ends(conn: &Connection, dir: &Path, now: &str) {
             continue;
         }
         let h = HistoryRun {
+            v: 1,
             run: e.run.run.clone(),
             chunk: e.run.chunk.clone(),
             session: e.run.session.clone(),
