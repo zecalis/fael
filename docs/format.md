@@ -228,7 +228,8 @@ by the reader. `fh` and `sha` are transport metadata: readers must ignore them.
 Two more envelopes crew reads instead of parsing prose: `fael held start|done --json`
 prints exactly `{v:1, text, warnings[], gate:{refused, unclosed[]}}` — the human
 text, the unlinked-issue warn lines beside it, and the done-gate verdict a caller
-branches on (a refusal keeps exit 1); `fael version --json` (hidden, never in
+branches on (a refusal keeps exit 1, with empty `text` and `warnings` — the
+verdict lives in `gate`); `fael version --json` (hidden, never in
 default help) prints `{fael, contracts:{work:1, runs:1, ledger:1, held:1}}`.
 
 ## Versioning

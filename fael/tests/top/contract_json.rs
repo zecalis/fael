@@ -117,11 +117,35 @@ fn held_done_json_gate_refuses_then_passes() {
 fn held_done_json_stdin_json_object() {
     let d = repo();
     let linked = add_issue(&d, "src/a.rs", "linked bug via json stdin");
-    let stdin = serde_json::json!({"files": ["src/a.rs"], "linked": [linked]}).to_string();
+    let stdin = serde_json::json!({
+        "files": ["src/a.rs"],
+        "linked": [linked],
+        "since": "2026-01-01T00:00:00.000Z",
+    })
+    .to_string();
     let (ok, out, err) = fael(&d, &["held", "done", "--json"], &stdin);
     assert!(!ok, "{out}{err}");
     let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
     assert_eq!(v["gate"]["refused"], true, "{v}");
+}
+
+/// 5c: `held start --json` is the same envelope and never a gate — nothing
+/// refuses a start, linked issues or not.
+#[test]
+fn held_start_json_is_never_a_gate() {
+    let d = repo();
+    let linked = add_issue(&d, "src/a.rs", "linked bug on the start path");
+    let stdin = format!("src/a.rs\n---issues---\n{linked}\n");
+    let (ok, out, err) = fael(&d, &["held", "start", "--json"], &stdin);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
+    assert_eq!(v["v"], 1, "{v}");
+    assert_eq!(v["gate"]["refused"], false, "{v}");
+    assert_eq!(v["gate"]["unclosed"], serde_json::json!([]), "{v}");
+
+    let (ok, human, err) = fael(&d, &["held", "start"], &stdin);
+    assert!(ok, "{err}");
+    assert_eq!(v["text"], serde_json::json!(human), "human output moved");
 }
 
 /// 5d: `find --json` rows carry the list's own verdict — `state` plus the
@@ -154,9 +178,10 @@ fn find_json_rows_carry_list_state() {
     assert!(ok, "{err}");
     let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
     assert_eq!(v["state"], serde_json::json!("open"), "{v}");
+    assert!(v["closed_why"].is_null(), "open rows carry null: {v}");
 
     // a superseded row names its successor's verdict, not the close text
-    let (ok, _, err) = fael(
+    let (ok, out, err) = fael(
         &d,
         &[
             "add",
@@ -170,10 +195,41 @@ fn find_json_rows_carry_list_state() {
         "",
     );
     assert!(ok, "{err}");
+    let newer = out.split_whitespace().next().unwrap().to_string();
     let (ok, out, err) = fael(&d, &["find", &open, "--all", "--json"], "");
     assert!(ok, "{err}");
     let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
     assert_eq!(v["state"], serde_json::json!("superseded"), "{v}");
+
+    // superseded wins over closed too — the row replaced after closing still
+    // reads its successor's verdict, as the lists show it
+    let (ok, _, err) = fael(
+        &d,
+        &[
+            "add",
+            "note",
+            "newer still",
+            "--files",
+            "src/a.rs",
+            "--supersedes",
+            &shut,
+        ],
+        "",
+    );
+    assert!(ok, "{err}");
+    let (ok, out, err) = fael(&d, &["find", &shut, "--all", "--json"], "");
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
+    assert_eq!(v["state"], serde_json::json!("superseded"), "{v}");
+
+    // dormant: every stamped file changed since, so the live row hides — with
+    // --all it reads dormant, never open, and closed_why stays null
+    std::fs::write(d.join("src/a.rs"), "// changed\n").unwrap();
+    let (ok, out, err) = fael(&d, &["find", &newer, "--all", "--json"], "");
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
+    assert_eq!(v["state"], serde_json::json!("dormant"), "{v}");
+    assert!(v["closed_why"].is_null(), "dormant rows carry null: {v}");
 }
 
 /// 5h: hidden `version --json` names the contract versions; human prose stays.
