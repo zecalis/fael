@@ -65,6 +65,10 @@ fn chunk_show_follows_a_uid_in_another_repo() {
     let (ok, uid, err) = cli(&other, &["chunk", "add", "Post", "--brief", "Write it"]);
     assert!(ok, "{err}");
     let uid = uid.trim().to_string();
+    // the index a workflow tool writes beside work.json (decision 01M913C2)
+    let cf = serde_json::json!({"v": 1, "chunks": [{"uid": uid, "seq": 1, "plan": "p",
+        "plan_title": "P", "title": "Post", "brief": "Write it", "state": "open"}]});
+    std::fs::write(other.join(".git/fael/chunks.json"), cf.to_string()).unwrap();
     name_repo(&main.parent().unwrap().join("state"), &other);
     let r = mcp_tool(
         &wt,

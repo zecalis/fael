@@ -1,8 +1,8 @@
-//! Cross-repo owner lookup and the ledger-repo registry (issue 01M4XKM4).
-//!
-//! One helper for both binaries — `fael` (`find`, `close`, MCP `show`) and
-//! `fael-crew` (`chunk show`) read the same candidates through here, so the
-//! two cannot drift. Read only on the reject path.
+//! The repos fael knows on this machine and their path math (contract 5.0):
+//! cross-repo owner lookup and the ledger-repo registry (issue 01M4XKM4),
+//! scratch and temp-dir checks, and the repo's `.fael/shared` prefixes.
+//! Crew-free: chunk lookups read the fael-owned `chunks.json`/`work.json`
+//! (`chunks_file`, `work_file`), never a workflow tool's own store. Read only on the reject path.
 //!
 //! A ledger exists on this machine only if fael wrote it (add, sync, import),
 //! so every ledger write registers its main checkout root in the state file
@@ -45,7 +45,7 @@ pub fn register_repo(main: &Path) {
     if main.as_os_str().is_empty() || !main.exists() {
         return;
     }
-    if crate::work::is_scratch(main) {
+    if is_scratch(main) {
         return;
     }
     let path = repos_path();
@@ -103,10 +103,10 @@ pub fn repos() -> Vec<PathBuf> {
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for p in read_list(&repos_path())
         .into_iter()
-        .chain(crate::work::registered())
+        .chain(registered())
         .chain(usage_repos())
     {
-        if p.as_os_str().is_empty() || !p.exists() || crate::work::is_scratch(&p) {
+        if p.as_os_str().is_empty() || !p.exists() || is_scratch(&p) {
             continue;
         }
         if seen.insert(p.clone()) {
@@ -159,13 +159,13 @@ fn usage_text() -> String {
 /// The unique owner of `tok` outside `r`, if there is exactly one. Two repos
 /// holding the prefix stays a reject: a prefix is an address, not a name.
 pub fn row_elsewhere(r: &Repo, tok: &str) -> Option<Elsewhere> {
-    let mut seen = HashSet::from([crate::work::main_root_for(&r.root, r.journal.as_deref())]);
+    let mut seen = HashSet::from([main_root_for(&r.root, r.journal.as_deref())]);
     let mut hit: Option<Elsewhere> = None;
     for path in repos() {
         let Ok(o) = repo_at(&path) else {
             continue;
         };
-        let at = crate::work::main_root_for(&o.root, o.journal.as_deref());
+        let at = main_root_for(&o.root, o.journal.as_deref());
         if !seen.insert(at.clone()) {
             continue;
         }
@@ -189,13 +189,13 @@ pub fn chunk_elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
     if !crate::looks_like_id(tok) {
         return None;
     }
-    let mut seen = HashSet::from([crate::work::main_root_for(&r.root, r.journal.as_deref())]);
+    let mut seen = HashSet::from([main_root_for(&r.root, r.journal.as_deref())]);
     let mut hit: Option<PathBuf> = None;
     for path in repos() {
         let Ok(o) = repo_at(&path) else {
             continue;
         };
-        let at = crate::work::main_root_for(&o.root, o.journal.as_deref());
+        let at = main_root_for(&o.root, o.journal.as_deref());
         if !seen.insert(at.clone()) {
             continue;
         }
@@ -210,8 +210,81 @@ pub fn chunk_elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
 }
 
 fn is_chunk(o: &Repo, tok: &str) -> bool {
-    let db = crate::work::db_for(o.journal.as_deref(), &o.fael);
-    crate::work::is_chunk(&db, tok)
+    crate::chunks_file::is_chunk(o.journal.as_deref().unwrap_or(&o.fael), tok)
+}
+
+/// Under the temp dir — canonical (`/private/var/…` on macOS) through the
+/// nearest dir that exists yet.
+pub fn in_tmp(p: &Path) -> bool {
+    let p = p
+        .ancestors()
+        .find_map(|a| Some(a.canonicalize().ok()?.join(p.strip_prefix(a).ok()?)))
+        .unwrap_or_else(|| p.to_path_buf());
+    [std::env::temp_dir(), PathBuf::from("/tmp")]
+        .iter()
+        .filter_map(|d| d.canonicalize().ok())
+        .any(|d| p.starts_with(d))
+}
+
+/// A repo under the temp dir belongs only on a registry under the temp dir.
+pub fn is_scratch(root: &Path) -> bool {
+    in_tmp(root) && !in_tmp(&crate::stats::state_dir())
+}
+
+/// The board's repos: `~/.local/state/fael/projects`, scratch pruned.
+pub fn registered() -> Vec<PathBuf> {
+    let text =
+        std::fs::read_to_string(crate::stats::state_dir().join("projects")).unwrap_or_default();
+    text.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(PathBuf::from)
+        .filter(|p| !is_scratch(p))
+        .collect()
+}
+
+/// The main checkout, not this worktree: `<main>/.git/fael` is the journal.
+pub fn main_root_for(root: &Path, journal: Option<&Path>) -> PathBuf {
+    journal
+        .and_then(Path::parent)
+        .filter(|g| g.file_name().is_some_and(|n| n == ".git"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| root.to_path_buf())
+}
+
+fn scope_ok(paths: &[String]) -> Result<(), String> {
+    for p in paths {
+        let bad = p.is_empty()
+            || p.starts_with('/')
+            || p.contains(['\\', '*', '?', '[', ']', '\n'])
+            || p.trim_end_matches('/')
+                .split('/')
+                .any(|s| s.is_empty() || s == "." || s == "..");
+        if bad {
+            return Err(format!(
+                "rejected: scope {p:?} — a repo-relative path prefix (`src/a.rs`, `docs/`), no `..`, no globs"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The repo's `.fael/shared` prefixes; a line scope would reject is an error.
+pub fn shared(root: &Path) -> Result<Vec<String>, String> {
+    let path = root.join(".fael/shared");
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let lines: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(String::from)
+        .collect();
+    scope_ok(&lines).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(lines)
 }
 
 #[cfg(test)]

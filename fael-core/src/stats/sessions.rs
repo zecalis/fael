@@ -3,7 +3,7 @@
 //! check a number against the session that made it. A description, never a
 //! claim: the hit and acted rules are `value.rs`'s and `touch.rs`'s, called
 //! here, not restated. MCP lines carry no session and stay out. Pure: parsed
-//! usage, loaded logs and crew.db runs in.
+//! usage, loaded logs and runs (`runs.jsonl` + `work.json`) in.
 
 use super::FlowRun;
 use super::capture::{by_time, filed, spans};

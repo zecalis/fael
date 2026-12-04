@@ -113,11 +113,11 @@ pub(crate) fn push_call(e: &Event, tool: &str, input: &Value, _response: &Value)
 
 /// The checkpoint ask of a step commit: the held chunk's uid. Keyed on the run
 /// uid only, so it is asked once per run per session (the seen list is per
-/// session: a new session asks again once). No crew.db, no
+/// session: a new session asks again once). No work.json, no
 /// run = nothing.
 fn checkpoint(repo: &crate::Repo, session: &str) -> Option<super::say::Line> {
-    let db = crate::core::work::db_for(repo.journal.as_deref(), &repo.fael);
-    let (uid, _) = crate::core::work::last_note(&db, &repo.root.to_string_lossy(), session)?;
+    let (uid, _) =
+        crate::core::work_read::last_note(repo.work_dir(), &repo.root.to_string_lossy(), session)?;
     Some(super::say::Line {
         kind: super::say::Kind::Checkpoint {
             key: format!("~checkpoint:{uid}"),

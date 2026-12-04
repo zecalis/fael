@@ -3,44 +3,24 @@
 //! fills only: a start-time model always wins), and usage rows stay
 //! model-free (usage.jsonl byte-shape unchanged, Stats untouched).
 
-use super::{fael, json, repo};
+use super::{fael, json, repo, workctx};
 use std::path::Path;
 
-fn crew_db(d: &Path) -> std::path::PathBuf {
-    d.join(".git/fael/crew.db")
-}
-
-/// The worktree string the hook resolves: `repo_at` canonicalizes, and the
-/// temp dir lives under macOS's symlinked /var — store the real path.
 fn wt(d: &Path) -> std::path::PathBuf {
-    d.canonicalize().unwrap_or_else(|_| d.to_path_buf())
+    std::path::PathBuf::from(workctx::wt(d))
 }
 
-/// A minimal `run` table with one live run of this worktree, like a
-/// `chunk start` without launcher would leave it.
+/// One live run of this worktree in `work.json`, like a `chunk start`
+/// without launcher would leave it.
 fn live_run(d: &Path, session: &str, model: Option<&str>) {
-    let db = crew_db(d);
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    let c = rusqlite::Connection::open(&db).unwrap();
-    c.execute_batch(
-        "CREATE TABLE run(id INTEGER PRIMARY KEY, worktree TEXT, session TEXT,
-          ended TEXT, last_seen TEXT, model TEXT);",
-    )
-    .unwrap();
-    c.execute(
-        "INSERT INTO run(worktree, session, ended, last_seen, model)
-         VALUES (?1, ?2, NULL, NULL, ?3)",
-        rusqlite::params![wt(d).to_string_lossy(), session, model],
-    )
-    .unwrap();
+    let run = workctx::run(d, "U1", Some(session), serde_json::json!({"model": model}));
+    workctx::write_runs(d, vec![run]);
 }
 
 fn run_model(d: &Path) -> (Option<String>, Option<String>) {
-    let c = rusqlite::Connection::open(crew_db(d)).unwrap();
-    c.query_row("SELECT model, last_seen FROM run", [], |r| {
-        Ok((r.get(0)?, r.get(1)?))
-    })
-    .unwrap()
+    let r = &workctx::runs(d)[0];
+    let s = |k: &str| r[k].as_str().map(String::from);
+    (s("model"), s("last_seen"))
 }
 
 fn claude_transcript(d: &Path, stem: &str, model: &str) -> std::path::PathBuf {

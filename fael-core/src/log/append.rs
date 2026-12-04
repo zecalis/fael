@@ -214,7 +214,7 @@ pub(crate) fn write_both(
     put: impl Fn(&Path) -> Result<PathBuf, String>,
 ) -> Result<PathBuf, String> {
     let path = put(journal.unwrap_or(fael))?;
-    crate::work::elsewhere::register_store(fael, journal);
+    crate::repos::register_store(fael, journal);
     Ok(path)
 }
 

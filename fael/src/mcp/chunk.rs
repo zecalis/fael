@@ -342,7 +342,7 @@ fn elsewhere_cwd(e: &str) -> Option<&str> {
 /// An MCP verb outside `show|status|start|note|done|wait|after`: the closed list, and for a real
 /// `fael chunk` verb the MCP lacks, the CLI line to run instead (a fact, never a guess).
 fn unknown_verb(v: &str, uid: &str) -> String {
-    let tail = if crate::core::work::CHUNK_VERBS.contains(&v) {
+    let tail = if crate::crew::CHUNK_VERBS.contains(&v) {
         format!("`{v}` is a CLI verb — run: fael chunk {v} {uid} (fael chunk --help)")
     } else {
         format!("try chunk {{verb: \"show\", uid: \"{uid}\"}}")

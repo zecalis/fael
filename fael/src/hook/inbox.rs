@@ -4,12 +4,12 @@
 //! on the next session start instead, and at the next edit. One line per push
 //! for the chunk: one note is one line; several are a header, one bullet per
 //! note and the reply and full-text commands once. Each note is said once per
-//! session. Inform only: no edit is blocked. One read-only SQLite read, no
+//! session. Inform only: no edit is blocked. One `work.json` read, no
 //! git spawn.
 
 use super::protocol::Ctx;
 use super::say::{Kind, Line, Outbox};
-use crate::core::work;
+use crate::core::work_read;
 
 /// Threshold trial: the inbox shows the note's first line only — a 2000-char
 /// note is one line, the full text one `fael chunk show` away.
@@ -29,7 +29,7 @@ fn short(text: &str) -> String {
 /// The one line for the notes `(id, text)` not yet said, oldest first; `None`
 /// with no note. The newest `INBOX_MAX` are listed, the rest counted, and
 /// their keys are spent with the line (`Kind::Inbox::more`).
-fn one(uid: &str, notes: &[(i64, String)]) -> Option<Line> {
+fn one(uid: &str, notes: &[(String, String)]) -> Option<Line> {
     let (older, shown) = notes.split_at(notes.len().saturating_sub(INBOX_MAX));
     let tail = format!("reply: fael chunk note {uid} \"<text>\" · full: fael chunk show {uid}\n");
     let text = match shown {
@@ -50,7 +50,7 @@ fn one(uid: &str, notes: &[(i64, String)]) -> Option<Line> {
             text
         }
     };
-    let ids = |ns: &[(i64, String)]| ns.iter().map(|(id, _)| id.to_string()).collect();
+    let ids = |ns: &[(String, String)]| ns.iter().map(|(id, _)| id.clone()).collect();
     Some(Line {
         kind: Kind::Inbox {
             ids: ids(shown),
@@ -77,17 +77,16 @@ pub(crate) fn is_own(writer: Option<&str>, reader: &str) -> bool {
 
 /// The notes left for this session's live chunk since its run started, minus
 /// the reader's own and those `out` already said this session — as one line.
-/// Empty with no crew.db, no live run or no new notes.
+/// Empty with no work.json, no live run or no new notes.
 pub(crate) fn lines(c: &Ctx, out: &Outbox) -> Vec<Line> {
-    let db = work::db_for(c.repo.journal.as_deref(), &c.repo.fael);
-    let Some((uid, notes)) = work::inbox_notes(&db, &c.repo.root.to_string_lossy(), &c.session)
-    else {
+    let wt = c.repo.root.to_string_lossy();
+    let Some((uid, notes)) = work_read::inbox(c.repo.work_dir(), &wt, &c.session) else {
         return vec![];
     };
-    let new: Vec<(i64, String)> = notes
+    let new: Vec<(String, String)> = notes
         .into_iter()
         .filter(|(_, _, s)| !is_own(s.as_deref(), &c.session))
-        .filter(|(id, _, _)| !out.has(&Kind::inbox_key(&uid, &id.to_string())))
+        .filter(|(id, _, _)| !out.has(&Kind::inbox_key(&uid, id)))
         .map(|(id, t, _)| (id, t))
         .collect();
     one(&uid, &new).into_iter().collect()
@@ -102,8 +101,8 @@ mod tests {
 
     #[test]
     fn one_line_per_note_said_once_per_note_id() {
-        let l1 = one("U1", &[(3, "hello".into())]).unwrap();
-        let l2 = one("U1", &[(4, "world".into())]).unwrap();
+        let l1 = one("U1", &[("3".into(), "hello".into())]).unwrap();
+        let l2 = one("U1", &[("4".into(), "world".into())]).unwrap();
         assert!(l1.text.contains("fael chunk note U1"));
         assert!(l1.text.contains("fael chunk show U1"));
         assert!(l1.text.contains("hello"));
@@ -128,7 +127,7 @@ mod tests {
     #[test]
     fn long_notes_truncate_to_one_line() {
         let long = "A1".repeat(1000);
-        let l = one("U1", &[(3, long.clone())]).unwrap();
+        let l = one("U1", &[("3".into(), long.clone())]).unwrap();
         assert_eq!(l.text.lines().count(), 1);
         assert!(l.text.contains("fael chunk note U1"));
         assert!(l.text.contains("fael chunk show U1"));
@@ -147,7 +146,9 @@ mod tests {
     /// spent with the line, the listed ones alone named in `said`.
     #[test]
     fn many_notes_share_one_header_and_one_tail() {
-        let notes: Vec<(i64, String)> = (1..=7).map(|i| (i, format!("note number {i}"))).collect();
+        let notes: Vec<(String, String)> = (1..=7)
+            .map(|i| (i.to_string(), format!("note number {i}")))
+            .collect();
         let l = one("U1", &notes).unwrap();
         assert_eq!(
             l.text.matches("fael chunk note U1").count(),
@@ -184,9 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn no_crew_db_is_silent() {
+    fn no_work_file_is_silent() {
         let none = std::env::temp_dir().join(format!("fael-inbox-{}", crate::core::ulid()));
-        let db = none.join("crew.db");
-        assert!(work::inbox_notes(&db, "/w", "").is_none());
+        assert!(work_read::inbox(&none, "/w", "").is_none());
     }
 }

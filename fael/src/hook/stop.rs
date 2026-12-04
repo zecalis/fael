@@ -22,9 +22,9 @@ pub(crate) fn stop(e: &Event) -> Reply {
     r
 }
 
-/// PLAN-fael-board: stamp the live chunk run of this worktree (SPEC §7) — `session` on the
-/// first stop (or session start), `last_seen` on each. No crew.db, no open; any failure
-/// stays silent.
+/// PLAN-fael-board: stamp the live chunk run of this worktree or session in `work.json`
+/// (§5b) — `session` on the first stop (or session start), `last_seen` on each. No file, no
+/// write; any failure stays silent.
 pub(super) fn seen(e: &Event) {
     let Some(session) = e.session.as_deref().filter(|s| !s.is_empty()) else {
         return;
@@ -47,7 +47,14 @@ pub(super) fn seen(e: &Event) {
                     .and_then(super::askstats::transcript_model)
             })
     });
-    seen_held(session, model.as_deref());
+    let now = core::rfc3339(core::now_ms());
+    held_dir(session, |dir| {
+        let n = core::work_file::stamp_seen(dir, "", session, &now);
+        if let Some(m) = model.as_deref() {
+            let _ = core::work_file::stamp_model(dir, "", session, m);
+        }
+        n
+    });
     let Some(r) = e
         .cwd
         .as_deref()
@@ -55,17 +62,10 @@ pub(super) fn seen(e: &Event) {
     else {
         return;
     };
-    let now = core::rfc3339(core::now_ms());
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
-    let _ = core::work::mark_seen(&db, &r.root.to_string_lossy(), session, &now);
-    if let Some(m) = model.as_deref() {
-        let _ = core::work::mark_model(&db, &r.root.to_string_lossy(), session, m);
-    }
-    let dir = r.journal.as_deref().unwrap_or(&r.fael).to_path_buf();
     let wt = r.root.to_string_lossy().into_owned();
-    let _ = core::work_file::stamp_seen(&dir, &wt, session, &now);
+    let _ = core::work_file::stamp_seen(r.work_dir(), &wt, session, &now);
     if let Some(m) = model.as_deref() {
-        let _ = core::work_file::stamp_model(&dir, &wt, session, m);
+        let _ = core::work_file::stamp_model(r.work_dir(), &wt, session, m);
     }
 }
 
@@ -88,7 +88,10 @@ pub(super) fn report(e: &Event) {
     };
     // the id `chunk start` read from $CLAUDE_CODE_SESSION_ID, not the transcript path
     let session = super::state::session_id(session);
-    report_held(session, model, cost, client);
+    // the marker stays: a reported cost never ends the run
+    held_dir(session, |dir| {
+        core::work_file::stamp_report(dir, "", session, model, cost, client).max(1)
+    });
     let Some(r) = e
         .cwd
         .as_deref()
@@ -96,60 +99,37 @@ pub(super) fn report(e: &Event) {
     else {
         return;
     };
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
-    let _ = core::work::mark_report(&db, &r.root.to_string_lossy(), session, model, cost, client);
-    let dir = r.journal.as_deref().unwrap_or(&r.fael).to_path_buf();
     let wt = r.root.to_string_lossy().into_owned();
-    let _ = core::work_file::stamp_report(&dir, &wt, session, model, cost, client);
+    let _ = core::work_file::stamp_report(r.work_dir(), &wt, session, model, cost, client);
 }
 
 /// The run this session's `chunk start` bound, wherever the session works now: a
-/// `--no-worktree` run has no worktree for [`seen`] to match (issue 01M4N4CVC). The marker
-/// goes once no live run is left.
-fn seen_held(session: &str, model: Option<&str>) {
-    let Some(m) = core::work::held_session_file(session) else {
+/// `--no-worktree` run has no worktree to match (issue 01M4N4CVC). The workflow tool
+/// leaves `<state>/held/<session>` naming a file in the run's work dir (`work.json`'s
+/// dir); only that path is read, never the file it names. `stamp` returns how many
+/// runs it touched; at 0 the marker goes, no live run is left.
+fn held_dir(session: &str, stamp: impl FnOnce(&Path) -> usize) {
+    if !session
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
         return;
-    };
-    // a db that is gone is never created again by the open
-    let Some(db) = std::fs::read_to_string(&m)
-        .ok()
-        .filter(|d| Path::new(d).exists())
-    else {
-        let _ = std::fs::remove_file(m);
-        return;
-    };
-    let now = core::rfc3339(core::now_ms());
-    let n = core::work::mark_seen_session(Path::new(&db), session, &now);
-    if let Some(m) = model {
-        let _ = core::work::mark_model_session(Path::new(&db), session, m);
     }
-    if let Some(dir) = Path::new(&db).parent() {
-        let _ = core::work_file::stamp_seen(dir, "", session, &now);
-        if let Some(m) = model {
-            let _ = core::work_file::stamp_model(dir, "", session, m);
+    let m = state_dir().join("held").join(session);
+    let Ok(named) = std::fs::read_to_string(&m) else {
+        return;
+    };
+    let named = Path::new(named.trim());
+    let dir = if named.is_dir() {
+        Some(named)
+    } else {
+        named.parent()
+    };
+    match dir.filter(|d| d.is_dir()) {
+        Some(d) if stamp(d) > 0 => {}
+        _ => {
+            let _ = std::fs::remove_file(m);
         }
-    }
-    if n == 0 {
-        let _ = std::fs::remove_file(m);
-    }
-}
-
-/// [`seen_held`]'s db for model/cost/client: the same held-session file, but the
-/// marker stays — a reported cost never ends the run, so it never retires
-/// the file (that is `seen_held`'s call when no live run is left).
-fn report_held(session: &str, model: Option<&str>, cost: Option<f64>, client: Option<&str>) {
-    let Some(m) = core::work::held_session_file(session) else {
-        return;
-    };
-    let Some(db) = std::fs::read_to_string(&m)
-        .ok()
-        .filter(|d| Path::new(d).exists())
-    else {
-        return;
-    };
-    let _ = core::work::mark_report_session(Path::new(&db), session, model, cost, client);
-    if let Some(dir) = Path::new(&db).parent() {
-        let _ = core::work_file::stamp_report(dir, "", session, model, cost, client);
     }
 }
 

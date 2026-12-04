@@ -99,22 +99,14 @@ fn note_edit(c: &super::protocol::Ctx, files: &[String]) {
     }
 }
 
-/// Auto-touch (overlap-broker f5): the edit feeds `run.touched` itself, so
-/// the next edit's touched-overlap fires with no `chunk touch` call. Same
-/// db write path as the `last_seen` stamp, fail-silent, never blocks.
+/// Auto-touch (overlap-broker f5): the edit feeds the run's `touched` in
+/// `work.json` itself, so the next edit's touched-overlap fires with no `chunk
+/// touch` call. Same write path as the `last_seen` stamp, fail-silent, never blocks.
 fn autotouch(c: &super::protocol::Ctx, files: &[String]) {
-    let db = core::work::db_for(c.repo.journal.as_deref(), &c.repo.fael);
-    let _ = core::work::mark_touched(
-        &db,
-        &c.repo.root.to_string_lossy(),
-        super::state::session_id(&c.session),
-        files,
-    );
-    let dir = c.repo.journal.as_deref().unwrap_or(&c.repo.fael);
     let wt = c.repo.root.to_string_lossy().into_owned();
-    let shared = core::work::shared(&c.repo.root).unwrap_or_default();
+    let shared = core::repos::shared(&c.repo.root).unwrap_or_default();
     let _ = core::work_file::stamp_touched(
-        dir,
+        c.repo.work_dir(),
         &wt,
         super::state::session_id(&c.session),
         files,

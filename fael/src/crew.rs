@@ -11,6 +11,19 @@ use std::process::{Command, ExitCode, Stdio};
 /// and `hook::friction::command` names them so usage rows keep their command).
 pub(crate) const VERBS: [&str; 5] = ["plan", "chunk", "board", "sweep", "run"];
 
+/// The verbs `chunk` takes — what usage lines and the call line's `sub` name
+/// (crew owns the verbs; this copy only tallies them, contract 5.0).
+pub(crate) const CHUNK_VERBS: &[&str] = &[
+    "add", "show", "status", "start", "edit", "move", "note", "touch", "wait", "after", "unafter",
+    "ask", "reply", "answer", "done", "accept", "drop", "park", "unpark", "apply", "approve",
+];
+
+/// The verbs `plan` takes — `show` is `export` by another name.
+pub(crate) const PLAN_VERBS: &[&str] = &[
+    "new", "export", "show", "apply", "edit", "park", "unpark", "done", "undone", "drop", "list",
+    "lint",
+];
+
 /// Not found: say how to get it (one line, exit 1).
 const MISSING: &str =
     "fael: plan/chunk/board are fael crew — install it: `cargo install --path fael-crew`";

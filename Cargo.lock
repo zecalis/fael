@@ -79,7 +79,6 @@ name = "fael"
 version = "0.123.3"
 dependencies = [
  "fael-core",
- "rusqlite",
  "serde",
  "serde_json",
 ]
@@ -89,7 +88,6 @@ name = "fael-core"
 version = "0.0.1"
 dependencies = [
  "getrandom",
- "rusqlite",
  "serde",
  "serde_json",
  "sha1",

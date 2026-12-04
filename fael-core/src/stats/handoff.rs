@@ -1,7 +1,7 @@
 //! Runs that started from a brief carrying an `after` hand-off, beside the
 //! runs that did not (issue 01M5Y9KQ). A description of two groups, nothing
 //! more: the groups differ in many ways fael cannot see, so no number here
-//! says what the hand-off did. Pure: usage rows and crew.db runs in.
+//! says what the hand-off did. Pure: usage rows and runs (`runs.jsonl` + `work.json`) in.
 //!
 //! The unit is a closed run (`ended` set) with a session, started inside the
 //! stats window. A run's usage is the session's lines stamped inside its own

@@ -173,7 +173,7 @@ pub(crate) fn aggregate(u: &Usage, cfg: &core::Config, rows: bool) -> core::stat
         s.session_splits = core::stats::link_prs(&mut s.sessions, &prs, &r.root.to_string_lossy());
     }
     // this clone's run attribution (client/model/cost with unknown-% beside
-    // every number); no crew.db reads empty, never an error
+    // every number); no run files read empty, never an error
     s.models = core::stats::models(&super::flow::attribution());
     // provenance: field path → the exact shell line with this run's range
     // filled in (plan proof chunk `provenance`); the range is the same

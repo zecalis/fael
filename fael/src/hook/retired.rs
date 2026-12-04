@@ -4,7 +4,7 @@
 //! append-only. Unproven = still live; fael never reads the note's text to decide.
 
 use crate::Repo;
-use fael_core::{self as core, work::EndedRun};
+use fael_core::{self as core, work_read::HistoryRun};
 use std::collections::HashSet;
 
 /// `plan:<name>:handoff` / `plan:<name>:chunk-<n>` → the plan name.
@@ -21,14 +21,15 @@ fn plan_of(key: &str) -> Option<&str> {
 /// Did a done run end the chunk this note was filed in? Its branch is the run's, or its
 /// session is the run's and its key names the run's plan; a note written after the run
 /// ended belongs to later work.
-fn chunk_done(row: &core::Row, ends: &[EndedRun]) -> bool {
+fn chunk_done(row: &core::Row, ends: &[HistoryRun]) -> bool {
     let plan = row.key.as_deref().and_then(plan_of);
     let born = core::ts_ms(&row.ts);
     ends.iter().any(|e| {
         let before = matches!((born, core::ts_ms(&e.ended)), (Some(b), Some(x)) if b <= x);
         before
             && (row.branch().is_some_and(|b| e.branch.as_deref() == Some(b))
-                || (plan == Some(e.plan.as_str())
+                || (plan.is_some()
+                    && plan == e.plan.as_deref()
                     && row
                         .session()
                         .is_some_and(|s| e.session.as_deref() == Some(s))))
@@ -74,8 +75,11 @@ fn derive(
         .copied()
         .collect();
     let head = crate::journal::head_branch(&r.root);
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
-    let ends = core::work::ended_runs(&db);
+    // an ended run in `runs.jsonl` that finished its chunk (crew's `done` flag)
+    let ends: Vec<HistoryRun> = core::work_read::history(r.work_dir())
+        .into_iter()
+        .filter(|e| e.done)
+        .collect();
     let notes = log
         .rows
         .iter()

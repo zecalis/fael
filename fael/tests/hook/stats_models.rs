@@ -1,7 +1,7 @@
 //! Chunk stats-unknown + hint-split: `fael stats` splits the model read into
 //! reported / hint-only / none.
 //!
-//! A fixture with one known and one unknown-model crew.db run prints the
+//! A fixture with one known and one unknown-model history run prints the
 //! per-client real tokens, the per-model runs/cost, and one
 //! `reported a · hint only b · none c` line — `--json` carries the same
 //! numbers plus the unknown-% (hints count as unknown). A size hint
@@ -9,7 +9,7 @@
 //! No runs (or no measured tokens) prints no line, so old output
 //! is byte-identical (pinned in `stats_golden.rs`).
 
-use super::{fael_at, json, repo};
+use super::{fael_at, json, repo, workctx};
 
 /// One measured usage row plus one known and one unknown run row.
 fn fixture() -> std::path::PathBuf {
@@ -21,15 +21,13 @@ fn fixture() -> std::path::PathBuf {
         json(&d)
     );
     std::fs::write(state.join("usage.jsonl"), usage + "\n").unwrap();
-    let db = d.join(".git/fael/crew.db");
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    let c = rusqlite::Connection::open(&db).unwrap();
-    c.execute_batch(
-        "CREATE TABLE run(id INTEGER PRIMARY KEY, client TEXT, model TEXT, cost REAL);
-         INSERT INTO run(client, model, cost) VALUES ('claude', 'opus', 2.17);
-         INSERT INTO run(client, model, cost) VALUES (NULL, NULL, NULL);",
-    )
-    .unwrap();
+    workctx::write_history(
+        &d,
+        vec![
+            serde_json::json!({"v":1,"run":"R0","chunk":"U0","client":"claude","model":"opus","cost":2.17}),
+            serde_json::json!({"v":1,"run":"R1","chunk":"U1","client":null,"model":null,"cost":null}),
+        ],
+    );
     d
 }
 
@@ -43,18 +41,16 @@ fn hint_fixture() -> std::path::PathBuf {
         json(&d)
     );
     std::fs::write(state.join("usage.jsonl"), usage + "\n").unwrap();
-    let db = d.join(".git/fael/crew.db");
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    let c = rusqlite::Connection::open(&db).unwrap();
-    c.execute_batch(
-        "CREATE TABLE run(id INTEGER PRIMARY KEY, client TEXT, model TEXT, cost REAL);
-         INSERT INTO run(client, model, cost) VALUES ('claude', 'opus', 2.17);
-         INSERT INTO run(client, model, cost) VALUES ('claude', 'small', NULL);
-         INSERT INTO run(client, model, cost) VALUES ('claude', 'M', NULL);
-         INSERT INTO run(client, model, cost) VALUES (NULL, 'large', NULL);
-         INSERT INTO run(client, model, cost) VALUES (NULL, NULL, NULL);",
-    )
-    .unwrap();
+    workctx::write_history(
+        &d,
+        vec![
+            serde_json::json!({"v":1,"run":"R0","chunk":"U0","client":"claude","model":"opus","cost":2.17}),
+            serde_json::json!({"v":1,"run":"R1","chunk":"U1","client":"claude","model":"small","cost":null}),
+            serde_json::json!({"v":1,"run":"R2","chunk":"U2","client":"claude","model":"M","cost":null}),
+            serde_json::json!({"v":1,"run":"R3","chunk":"U3","client":null,"model":"large","cost":null}),
+            serde_json::json!({"v":1,"run":"R4","chunk":"U4","client":null,"model":null,"cost":null}),
+        ],
+    );
     d
 }
 

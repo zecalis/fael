@@ -9,6 +9,7 @@
 mod aliases;
 pub mod args;
 mod blob;
+pub mod chunks_file;
 mod compact;
 mod config;
 mod doctor;
@@ -24,13 +25,15 @@ mod log;
 mod overlap;
 mod query;
 mod repo;
+pub mod repos;
 mod row;
 mod shape;
 pub mod stats;
 pub mod sync;
 mod validate;
-pub mod work;
 pub mod work_file;
+pub mod work_read;
+pub mod work_scopes;
 
 /// The commit a dev build came from (`abc1234`, `abc1234.dirty`); None on a release.
 pub const GIT: Option<&str> = option_env!("FAEL_GIT");

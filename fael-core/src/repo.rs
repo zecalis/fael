@@ -13,6 +13,14 @@ pub struct Repo {
     pub journal: Option<PathBuf>,
 }
 
+impl Repo {
+    /// Where the fael-owned work context lives (`work.json`, `runs.jsonl`,
+    /// `chunks.json`): the journal, else `.fael`.
+    pub fn work_dir(&self) -> &std::path::Path {
+        self.journal.as_deref().unwrap_or(&self.fael)
+    }
+}
+
 pub fn repo() -> Result<Repo, String> {
     let cwd = std::env::current_dir()
         .and_then(|d| d.canonicalize())

@@ -22,7 +22,7 @@ pub(crate) fn recall_text(r: &crate::Repo, scope: &[String]) -> String {
     let under = |files: &[String]| {
         files
             .iter()
-            .any(|f| crate::core::work::overlap(std::slice::from_ref(f), scope))
+            .any(|f| crate::core::overlap(std::slice::from_ref(f), scope))
     };
     let ab = core::abbrev(&log);
     // rows under the scope that continue a closed issue elsewhere

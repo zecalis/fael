@@ -1,6 +1,6 @@
 //! The done gate e2 rides on: linked ledger issues must be closed before a chunk
 //! finishes, and open unlinked issues on the touched files are a warn. Crew knows
-//! the linked ids (crew.db `chunk_issue`) but not their state, so it asks here
+//! the linked ids (crew's chunk links) but not their state, so it asks here
 //! through `fael held done` — no new command or flag, only this stdin/output
 //! contract. Stdin is the files one per line (as before), then when crew links
 //! issues a `---issues---` line and one linked id per line after it.

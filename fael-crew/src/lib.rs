@@ -51,6 +51,8 @@ mod store;
 pub mod text;
 mod touch;
 mod work_file;
+mod work_history;
+mod work_pull;
 pub mod workdrift;
 pub mod workinbox;
 pub mod workitems;

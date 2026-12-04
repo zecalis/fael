@@ -1,15 +1,19 @@
 //! The brief-drift line (plan fael-chunk-drift): the owner edited the held chunk's brief,
 //! scope or title after its run started. Said once per edit and session, with the ready
-//! `fael chunk show`. Inform only; one read-only SQLite read, like `overlap`.
+//! `fael chunk show`. Inform only; one `work.json` read, like `overlap`.
 
 use super::protocol::Ctx;
 use super::say::{Kind, Line};
-use crate::core::work::{self, Drift};
+use crate::core::work_read::{self, Drift};
 
-/// The line for the worktree's held chunk, empty with no crew.db, no live run or no drift.
+/// The line for the worktree's held chunk, empty with no work.json, no live run or no drift.
 pub(crate) fn line(c: &Ctx) -> Option<Line> {
-    let db = work::db_for(c.repo.journal.as_deref(), &c.repo.fael);
-    work::drift(&db, &c.repo.root.to_string_lossy(), &c.session).map(|d| about(&d))
+    work_read::drift(
+        c.repo.work_dir(),
+        &c.repo.root.to_string_lossy(),
+        &c.session,
+    )
+    .map(|d| about(&d))
 }
 
 fn about(d: &Drift) -> Line {
@@ -31,7 +35,7 @@ mod tests {
     fn drift(event: i64) -> Drift {
         Drift {
             uid: "U1".into(),
-            event,
+            event: event.to_string(),
             fields: vec!["brief".into(), "scope".into()],
         }
     }

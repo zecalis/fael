@@ -45,8 +45,8 @@ const AGENT_CMDS: [&str; 12] = [
 /// `shape` reuses it for the row's `verb`. Flags first: skip flags to the verb.
 pub(crate) fn sub<'a>(cmd: &str, argv: &'a [String]) -> Option<&'a str> {
     let verbs: &[&str] = match cmd {
-        "chunk" => crate::core::work::CHUNK_VERBS,
-        "plan" => crate::core::work::PLAN_VERBS,
+        "chunk" => crate::crew::CHUNK_VERBS,
+        "plan" => crate::crew::PLAN_VERBS,
         _ => return None,
     };
     argv.iter()
@@ -62,7 +62,7 @@ fn mcp_sub<'a>(cmd: &str, args: &'a Value) -> Option<&'a str> {
         return None;
     }
     match args["verb"].as_str() {
-        Some(v) if crate::core::work::CHUNK_VERBS.contains(&v) => Some(v),
+        Some(v) if crate::crew::CHUNK_VERBS.contains(&v) => Some(v),
         _ => Some("(no verb)"),
     }
 }
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(sub("chunk", &argv("chunk --plan p")), None);
         let e = "rejected: unknown command \"fnd\" — did you mean find?";
         assert_eq!(near(e), Some("find"));
-        let usage = crate::core::work::CHUNK_VERBS.join("|");
+        let usage = crate::crew::CHUNK_VERBS.join("|");
         assert!(usage.contains("start") && usage.contains("done"));
         assert_eq!(
             near("rejected: unknown command \"zz\" — try 'fael --help'"),

@@ -27,7 +27,7 @@ impl<'a> Transaction<'a> {
 
     pub fn append(&self, rows: &[(&Row, bool)]) -> Result<Vec<PathBuf>, String> {
         let paths = atomic::append_locked(self.journal.unwrap_or(self.fael), rows)?;
-        crate::work::elsewhere::register_store(self.fael, self.journal);
+        crate::repos::register_store(self.fael, self.journal);
         Ok(paths)
     }
 }

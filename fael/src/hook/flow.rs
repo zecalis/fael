@@ -1,23 +1,50 @@
 //! Flow inputs for `fael stats` (PLAN-fael-flow chunk f1): this clone's runs
-//! from crew.db and its merged PRs from `gh` plus `git log`. Both readers
-//! live here so `usage.rs` stays under the file-size cap; core joins them
-//! (pure) in `fael-core::stats::flow`.
+//! from the fael-owned work context (§5b: `runs.jsonl` history plus the live
+//! runs in `work.json`) and its merged PRs from `gh` plus `git log`. Both
+//! readers live here so `usage.rs` stays under the file-size cap; core joins
+//! them (pure) in `fael-core::stats::flow`.
 
 use crate::core;
 
-/// One run for the stats flow join, from this clone's crew.db — the caller
-/// converts the stored RFC 3339 times to ms, so core stays string-free.
+/// Ended runs, then live ones. A live run has no end, no PR, and no
+/// hand-off facts yet (crew computes those at run end).
+fn all_runs() -> Vec<core::work_read::HistoryRun> {
+    let Ok(r) = crate::repo() else { return vec![] };
+    let dir = r.work_dir();
+    let live = core::work_file::read(dir)
+        .runs
+        .into_iter()
+        .map(|w| core::work_read::HistoryRun {
+            v: 1,
+            run: w.run,
+            chunk: w.chunk,
+            plan: None,
+            session: w.session,
+            started: w.started,
+            ended: String::new(),
+            pr: None,
+            branch: w.branch,
+            base: w.base,
+            after_handoff: false,
+            done: false,
+            client: w.client,
+            model: w.model,
+            cost: w.cost,
+        });
+    core::work_read::history(dir)
+        .into_iter()
+        .chain(live)
+        .collect()
+}
+
+/// One run for the stats flow join — the caller converts the stored RFC 3339
+/// times to ms, so core stays string-free.
 pub(crate) fn runs() -> Vec<core::stats::FlowRun> {
-    let db = crate::repo()
-        .ok()
-        .map(|r| core::work::db_for(r.journal.as_deref(), &r.fael))
-        .filter(|p| p.exists());
-    let Some(path) = db else { return vec![] };
-    let runs = core::work::flow_runs(&path);
-    runs.into_iter()
+    all_runs()
+        .into_iter()
         .map(|r| core::stats::FlowRun {
             started_ms: core::ts_ms(&r.started),
-            ended_ms: r.ended.as_deref().and_then(core::ts_ms),
+            ended_ms: core::ts_ms(&r.ended),
             pr: r.pr,
             chunk: r.chunk,
             session: r.session,
@@ -79,16 +106,10 @@ pub(crate) fn merges(since_ms: Option<i64>) -> Vec<core::stats::FlowMerge> {
 }
 
 /// Model/cost attribution for `fael stats` (chunk stats-unknown): this
-/// clone's run rows as `(client, model, cost)` — the caller joins them
-/// (pure) in `fael-core::stats::models`. Same db as `runs()` above; no db
-/// or no telemetry columns reads empty, never an error.
+/// clone's runs as `(client, model, cost)` — the caller joins them (pure) in
+/// `fael-core::stats::models`. Same files as `runs()`; none reads empty.
 pub(crate) fn attribution() -> Vec<core::stats::ModelRun> {
-    let db = crate::repo()
-        .ok()
-        .map(|r| core::work::db_for(r.journal.as_deref(), &r.fael))
-        .filter(|p| p.exists());
-    let Some(path) = db else { return vec![] };
-    core::work::model_runs(&path)
+    all_runs()
         .into_iter()
         .map(|r| core::stats::ModelRun {
             client: r.client,
