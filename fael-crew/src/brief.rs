@@ -9,7 +9,7 @@ use std::fmt::Write;
 
 /// How a chunk's state moves — one copy, in fael-core (kickoff prints it too).
 /// `rules_start` is the start render without the pre-start optional advice.
-pub use fael_core::work::{rules, rules_full, rules_start};
+pub use super::workitems::{rules, rules_full, rules_start};
 
 /// A heading a brief carries by default: Goal, Scope, Done, Constraints (any numbering);
 /// `few` = Goal and Done only, for a chunk that names what else it reads.

@@ -10,7 +10,7 @@ use std::process::ExitCode;
 /// The verbs `chunk` takes — what usage lines and the call line's `sub` name.
 /// Canonical in `fael-core::work` (the read seam owns the closed vocabulary);
 /// the command reuses it so the two cannot drift.
-pub(crate) const VERBS: &[&str] = fael_core::work::CHUNK_VERBS;
+pub(crate) const VERBS: &[&str] = fael_crew::workitems::CHUNK_VERBS;
 pub(crate) const USAGE: &str = "fael chunk add|show|status|start|edit|move|note|touch|wait|after|unafter|ask|reply|answer|done|accept|drop|park|unpark|apply|approve — try 'fael chunk --help'";
 
 pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {

@@ -10,7 +10,7 @@ const PLAN_USAGE: &str = "fael plan new <name> \"<title>\" [--app A] [--area dev
 
 /// The verbs `plan` answers — `show` is `export` by another name.
 /// Canonical in `fael-core::work`; the command reuses it.
-pub(crate) const VERBS: &[&str] = fael_core::work::PLAN_VERBS;
+pub(crate) const VERBS: &[&str] = fael_crew::workitems::PLAN_VERBS;
 
 pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {
     if rest.is_empty() {

@@ -77,7 +77,7 @@ pub(crate) fn add_wait(
 /// The wait's receipt, then its format line when earned (issue 01M5Y6H4).
 pub(crate) fn waiting(uid: &str, on: &str, text: &str) {
     println!("chunk {uid} → waiting on {on}");
-    if let Some(h) = fael_core::work::wait_hint(on, text) {
+    if let Some(h) = fael_crew::workitems::wait_hint(on, text) {
         println!("{h}");
     }
 }

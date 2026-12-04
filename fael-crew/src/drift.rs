@@ -2,7 +2,7 @@
 //! hook and `chunk` output agree; this is its door on a `Store`.
 
 use super::store::{Store, err};
-pub use fael_core::work::Drift;
+pub use super::workdrift::Drift;
 
 /// A running chunk's live run, as `chunk status` and the board's `drift N` read it.
 #[derive(Debug, Clone)]
@@ -39,7 +39,7 @@ fn lines(s: Option<String>) -> Vec<String> {
 impl Store {
     /// What the owner edited (brief, scope, title) since `uid`'s latest start.
     pub fn drift(&self, uid: &str) -> Option<Drift> {
-        fael_core::work::drift_in(&self.conn, uid)
+        super::workdrift::in_conn(&self.conn, uid)
     }
 
     /// The live run of every running chunk (or of `only`), newest run per chunk. DB only.

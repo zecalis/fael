@@ -1,6 +1,6 @@
 //! crew.db text never holds a secret: a brief, note or hand-off goes to the model provider
 //! and out through `fael board --json` and `fael plan export`. The check is
-//! [`fael_core::secret`], the one rows use; it runs in temp triggers on this connection, so every
+//! the same prefix list rows use; it runs in temp triggers on this connection, so every
 //! write path (add, edit, apply, import, done, note, wait) passes it without its own call.
 
 use super::store::err;
@@ -26,7 +26,7 @@ pub(super) fn guard(conn: &Connection) -> Result<(), String> {
                 if let Some(what) = ctx
                     .get::<Option<String>>(i)?
                     .as_deref()
-                    .and_then(fael_core::secret)
+                    .and_then(secret)
                 {
                     return Ok(Some(what));
                 }
@@ -62,6 +62,56 @@ pub(super) fn guard(conn: &Connection) -> Result<(), String> {
         );
     }
     conn.execute_batch(&sql).map_err(err)
+}
+
+/// Name of the first secret-looking token in `s` — vendored from fael-core
+/// validate for crate-cut (same prefix list rows use).
+fn secret(s: &str) -> Option<&'static str> {
+    const PREFIXES: [(&str, &str); 17] = [
+        ("-----BEGIN", "private key block"),
+        ("AKIA", "AWS access key"),
+        ("ASIA", "AWS access key"),
+        ("ghp_", "GitHub token"),
+        ("gho_", "GitHub token"),
+        ("ghs_", "GitHub token"),
+        ("ghu_", "GitHub token"),
+        ("github_pat_", "GitHub token"),
+        ("glpat-", "GitLab token"),
+        ("sk-ant-", "Anthropic key"),
+        ("sk-proj-", "OpenAI key"),
+        ("sk_live_", "Stripe key"),
+        ("rk_live_", "Stripe key"),
+        ("AIza", "Google API key"),
+        ("xoxb-", "Slack token"),
+        ("xoxp-", "Slack token"),
+        ("xapp-", "Slack token"),
+    ];
+    if url_password(s) {
+        return Some("password in a URL");
+    }
+    s.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        .find_map(|tok| {
+            PREFIXES
+                .iter()
+                .find(|(p, _)| {
+                    tok.starts_with(p) && (tok.len() >= p.len() + 16 || *p == "-----BEGIN")
+                })
+        })
+        .map(|(_, what)| *what)
+}
+
+fn url_password(s: &str) -> bool {
+    let Some(at) = s.find('@') else { return false };
+    let before = &s[..at];
+    let Some(scheme_end) = before.find("://") else {
+        return false;
+    };
+    let after_scheme = &before[scheme_end + 3..];
+    let Some(colon) = after_scheme.rfind(':') else {
+        return false;
+    };
+    let pass = &after_scheme[colon + 1..];
+    !(pass.is_empty() || pass.starts_with('$') || pass.starts_with('<') || pass == "***")
 }
 
 #[cfg(test)]
