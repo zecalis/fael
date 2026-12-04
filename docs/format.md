@@ -223,13 +223,19 @@ by the reader. `fh` and `sha` are transport metadata: readers must ignore them.
 | field | rule |
 |---|---|
 | `state` | `open` · `closed` · `dormant` · `superseded`, in the list's precedence: a superseded row reads `superseded` even when also closed, a retired note reads `dormant` (retired is crew-local chunk state, never a ledger state) |
-| `closed_why` | the `closed: <text> (<sha>)` note `--full` shows, or `null` when the row is not closed |
+| `closed_why` | the `closed: <text> (<sha>)` note `--full` shows, or `null` when the row is not closed. Non-null is the closed signal whatever `state` says: a superseded row that was also closed reads `superseded` with its note |
+
+`state` and `closed_why` are derived and always win: a row carrying either key as an unknown field is overwritten.
 
 Two more envelopes crew reads instead of parsing prose: `fael held start|done --json`
 prints exactly `{v:1, text, warnings[], gate:{refused, unclosed[]}}` — the human
 text, the unlinked-issue warn lines beside it, and the done-gate verdict a caller
 branches on (a refusal keeps exit 1, with empty `text` and `warnings` — the
-verdict lives in `gate`); `fael version --json` (hidden, never in
+verdict lives in `gate`). Each `warnings[]` element is one whole entry — a
+`warn:` line, a `- <id> …` link line, or one `+N more: …` cap line — never the
+list header or a blank. A call that fails before any verdict (bad stdin, no
+repo) prints the same object plus an `error` string and exits 2, so exit 1 always
+means the gate; `fael version --json` (hidden, never in
 default help) prints `{fael, contracts:{work:1, runs:1, ledger:1, held:1}}`.
 
 ## Versioning

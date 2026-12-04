@@ -160,4 +160,20 @@ mod tests {
             assert!(v.get("closed_why").is_some(), "{line}");
         }
     }
+
+    /// A writer's unknown `state` / `closed_why` key lives in `extra`; the
+    /// derived value wins, so a reader never sees a forged verdict.
+    #[test]
+    fn derived_fields_win_over_extra_keys() {
+        let mut r = row("01FORGE000000000000000000001");
+        r.extra.insert("state".into(), "closed".into());
+        r.extra.insert("closed_why".into(), "forged".into());
+        let log = Log {
+            rows: vec![r.clone()],
+            ..Log::default()
+        };
+        let v: serde_json::Value = serde_json::from_str(json_line(&log, &r).as_str()).unwrap();
+        assert_eq!(v["state"], "open", "{v}");
+        assert!(v["closed_why"].is_null(), "{v}");
+    }
 }
