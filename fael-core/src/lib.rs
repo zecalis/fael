@@ -30,6 +30,7 @@ pub mod stats;
 pub mod sync;
 mod validate;
 pub mod work;
+pub mod work_file;
 
 /// The commit a dev build came from (`abc1234`, `abc1234.dirty`); None on a release.
 pub const GIT: Option<&str> = option_env!("FAEL_GIT");

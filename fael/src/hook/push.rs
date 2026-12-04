@@ -110,6 +110,16 @@ fn autotouch(c: &super::protocol::Ctx, files: &[String]) {
         super::state::session_id(&c.session),
         files,
     );
+    let dir = c.repo.journal.as_deref().unwrap_or(&c.repo.fael);
+    let wt = c.repo.root.to_string_lossy().into_owned();
+    let shared = core::work::shared(&c.repo.root).unwrap_or_default();
+    let _ = core::work_file::stamp_touched(
+        dir,
+        &wt,
+        super::state::session_id(&c.session),
+        files,
+        &shared,
+    );
 }
 
 /// The push of one hook event, `At::Edit` or `At::ShellEdit` (a shell call that
