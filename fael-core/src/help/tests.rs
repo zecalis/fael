@@ -46,7 +46,7 @@ fn top_usage_tiers() {
     for present in ["next", "keys", "compact", "intake"] {
         assert!(core.contains(&format!("  {present}")), "{present} missing");
     }
-    for hidden in ["chunk", "plan", "board", "kickoff", "install"] {
+    for hidden in ["kickoff", "install"] {
         assert!(
             !core.lines().any(|l| l.trim_start().starts_with(hidden)),
             "{hidden} leaks into core usage"
@@ -61,7 +61,7 @@ fn top_usage_tiers() {
         "core usage lacks the --all line"
     );
     // core examples never name a hidden command
-    for hidden in ["kickoff", "chunk", "plan", "board", "install", "mv "] {
+    for hidden in ["kickoff", "install", "mv "] {
         assert!(
             !core
                 .split_once("examples:")
@@ -72,7 +72,7 @@ fn top_usage_tiers() {
         );
     }
     let all = super::usage_all();
-    for present in ["chunk", "plan", "board"] {
+    for present in ["hook", "vault", "restore"] {
         assert!(all.contains(&format!("  {present}")), "{present} missing");
     }
     assert!(
@@ -152,9 +152,7 @@ fn core_is_a_strict_subset_of_full() {
     // close/claim are already core, kickoff is GAP-shown, and hidden
     // workflow commands keep their full own --help (an agent sent there by a
     // brief needs it).
-    for cmd in [
-        "close", "claim", "kickoff", "chunk", "plan", "board", "run", "restore",
-    ] {
+    for cmd in ["close", "claim", "kickoff", "restore"] {
         assert_eq!(
             super::for_command(cmd),
             super::for_command_full(cmd),
@@ -191,60 +189,6 @@ fn all_flag_shows_the_full_section() {
     }
 }
 
-/// verb-help: `fael chunk approve --help` names only approve in <=6 lines.
-#[test]
-fn verb_help_shows_only_that_verb() {
-    let argv = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
-    let out = super::for_argv(&argv("chunk approve --help"));
-    assert!(out.lines().count() <= 6, "got:\n{out}");
-    assert!(out.contains("approve"), "got:\n{out}");
-    assert!(out.contains("eg:"), "got:\n{out}");
-    assert!(
-        out.lines().last().unwrap_or_default() == "all verbs: fael chunk --help",
-        "got:\n{out}"
-    );
-    // the shared-line neighbour stays out: approve help is not unapprove help
-    assert!(
-        !super::for_argv(&argv("chunk approve --help"))
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .contains("unapprove"),
-        "got:\n{out}"
-    );
-}
-
-/// `fael chunk --help` is unchanged by verb help.
-#[test]
-fn command_help_is_unchanged() {
-    let argv = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
-    let out = super::for_argv(&argv("chunk --help"));
-    assert!(!out.contains("all verbs:"), "got:\n{out}");
-    assert!(out.contains("fael chunk add"), "got:\n{out}");
-    assert!(out.contains("fael chunk approve"), "got:\n{out}");
-}
-
-/// An unknown verb falls back to the full command section.
-#[test]
-fn unknown_verb_falls_back_to_full() {
-    let argv = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
-    assert_eq!(
-        super::for_argv(&argv("chunk frobnicate --help")),
-        super::for_argv(&argv("chunk --help")),
-    );
-}
-
-/// `--all` means the full section, even with a verb present: verb help must
-/// not swallow it.
-#[test]
-fn all_flag_beats_verb_help() {
-    let argv = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
-    let full = super::for_argv(&argv("chunk --help"));
-    for args in ["chunk approve --help --all", "help chunk approve --all"] {
-        assert_eq!(super::for_argv(&argv(args)), full, "{args}");
-    }
-}
-
 /// Issue 01M89VZYQ: the add section promised `find --to`, which find
 /// rejects since step-2 retirement — it must name the working way instead.
 #[test]
@@ -254,19 +198,5 @@ fn add_help_never_promises_find_to() {
         super::for_command_full("add").unwrap(),
     ] {
         assert!(!section.contains("find --to"), "got:\n{section}");
-    }
-}
-
-/// Issue 01M891M09: agents spent a round on `fael chunk --help` to learn the
-/// verbs the short list left out. The short list (bare `fael chunk` and the
-/// unknown-verb reject) names every verb, so it answers without a second call.
-#[test]
-fn bare_chunk_names_every_verb() {
-    let out = super::bare("chunk").expect("chunk has a short list");
-    for v in crate::work::CHUNK_VERBS {
-        assert!(
-            out.split(|c: char| !c.is_alphanumeric()).any(|w| w == *v),
-            "bare chunk lacks verb {v}:\n{out}"
-        );
     }
 }

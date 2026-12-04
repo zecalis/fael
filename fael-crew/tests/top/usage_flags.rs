@@ -67,7 +67,7 @@ const HIDDEN: &[(&str, &str)] = &[
 /// The invocation lines of `fael chunk <verb> --help`, without the example line.
 fn usage(verb: &str) -> String {
     let argv = ["chunk".into(), verb.to_string(), "--help".into()];
-    let text = fael_core::help::for_argv(&argv);
+    let text = fael_crew::help::for_argv(&argv);
     text.split("\neg:").next().unwrap_or_default().to_string()
 }
 
@@ -99,7 +99,7 @@ fn every_flag_a_chunk_verb_takes_is_in_its_usage() {
 
 /// What `fael chunk done <uid> "x" <extra…>` says on stderr, run in a scratch dir.
 fn rejected(extra: &[&str]) -> String {
-    let tmp = std::env::temp_dir().join(format!("fael-usage-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-usage-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&tmp).unwrap();
     let git = std::process::Command::new("git")
         .args(["init", "-q"])

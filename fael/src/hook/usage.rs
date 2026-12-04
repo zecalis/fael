@@ -43,7 +43,8 @@ pub(crate) fn record_found(
     found: &[String],
     (key, files, id): (Option<&str>, &[String], Option<&str>),
 ) {
-    if found.is_empty() {
+    // crew's own find reads (FAEL_FROM_CREW) record nothing — the verb already counted.
+    if found.is_empty() || std::env::var_os("FAEL_FROM_CREW").is_some() {
         return;
     }
     let session = crate::session::hook_session(root);

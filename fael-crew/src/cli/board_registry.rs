@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 /// `~/.local/state/fael/projects`: one main-checkout root per line — every repo the board
 /// covers (SPEC §10). The app runs `fael board` from home, outside any repo.
 pub(super) fn registry() -> PathBuf {
-    fael_core::stats::state_dir().join("projects")
+    fael_crew::state::state_dir().join("projects")
 }
 
 pub(crate) fn registered() -> Vec<PathBuf> {
@@ -35,7 +35,7 @@ pub(crate) fn registered() -> Vec<PathBuf> {
 /// A repo under the temp dir (an agent's or a test's scratch repo) belongs only on a
 /// registry that is itself under the temp dir — a test's `FAEL_STATE_DIR`.
 pub(crate) fn scratch(root: &Path) -> bool {
-    in_tmp(root) && !in_tmp(&fael_core::stats::state_dir())
+    in_tmp(root) && !in_tmp(&fael_crew::state::state_dir())
 }
 
 /// Under the temp dir — canonical (`/private/var/…` on macOS) through the nearest dir
@@ -68,7 +68,7 @@ fn main_of(p: &Path) -> PathBuf {
     if !p.join(".git").is_file() {
         return p.to_path_buf();
     }
-    fael_core::journal::root(p)
+    fael_crew::journalx::journal_root(p)
         .as_deref()
         .and_then(Path::parent)
         .filter(|g| g.file_name().is_some_and(|n| n == ".git"))

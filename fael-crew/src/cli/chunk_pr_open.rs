@@ -50,7 +50,7 @@ fn hits(st: &Store, root: &Path, exclude_uid: &str, mine: &[String]) -> Option<V
     let shared = fael_crew::shared(root).unwrap_or_default();
     let mine_set: HashSet<&str> = mine
         .iter()
-        .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+        .filter(|f| !shared.iter().any(|s| fael_crew::overlap::under(f, s)))
         .map(String::as_str)
         .collect();
     if mine_set.is_empty() {
@@ -61,7 +61,7 @@ fn hits(st: &Store, root: &Path, exclude_uid: &str, mine: &[String]) -> Option<V
         let pr_files = super::chunk_pr_files::pr_files(root, &base, d.pr, "gh")?;
         let mut hit: Vec<String> = pr_files
             .into_iter()
-            .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+            .filter(|f| !shared.iter().any(|s| fael_crew::overlap::under(f, s)))
             .filter(|f| mine_set.contains(f.as_str()))
             .collect();
         if hit.is_empty() {

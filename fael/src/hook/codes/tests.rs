@@ -107,10 +107,6 @@ fn rejects_read_as_their_family() {
 fn start_refusals_read_apart_from_state_moves() {
     for (msg, want) in [
         (
-            "rejected: chunk 01M5AAAA cannot start here — run 01M5RRRR of chunk 01M5BBBB in /w is live, and two agents in one worktree overwrite each other's files; wait for it, start from another worktree, or try `fael chunk start 01M5AAAA --force --because \"<what you will avoid>\"` to end it",
-            "held",
-        ),
-        (
             "rejected: chunk 01M5AAAA is blocked — after 01M5BBBB first, or try `fael chunk start 01M5AAAA --force --because \"<what you will avoid>\"` to start it anyway",
             "blocked",
         ),
@@ -121,22 +117,6 @@ fn start_refusals_read_apart_from_state_moves() {
         (
             "rejected: chunk 01M5AAAA cites closed rows:\n  linked issue 01M0000000000000000000001 — closed: shipped",
             "closed_cite",
-        ),
-        (
-            "rejected: chunk 01M5AAAA is held by run 01M5RRRR — try `fael chunk start 01M5AAAA --force` to take it over",
-            "held",
-        ),
-        (
-            "rejected: chunk 01M5AAAA's latest run is 01M5SSSS (claude), not 01M5RRRR — that start no longer holds it; try `fael chunk show 01M5AAAA` for the run that does",
-            "held",
-        ),
-        (
-            "rejected: chunk 01M5AAAA's run 01M5RRRR (claude) was started in /w/a, not here (/w/b) — if 01M5RRRR is yours, try the same command with --run 01M5RRRR; else `fael chunk show 01M5AAAA`",
-            "held",
-        ),
-        (
-            "rejected: chunk 01M5AAAA done refuses — linked issues still open — close each before done:\nopen linked issue 01AAA \"x\" — close it first: fael close 01AAA \"...\"",
-            "linked_open",
         ),
         (
             "rejected: a waiting chunk cannot become done — try `fael chunk start` to set it, from open | waiting",
@@ -203,8 +183,6 @@ fn every_message_in_the_source_has_a_code() {
     let mut all = vec![];
     literals(&root.join("src"), &mut all);
     literals(&root.join("../fael-core/src"), &mut all);
-    // fael-crew's CLI rejects reach the usage log through `crew::dispatch`
-    literals(&root.join("../fael-crew/src/cli"), &mut all);
     assert!(all.len() > 150, "found only {}", all.len());
     let other: Vec<_> = all
         .iter()

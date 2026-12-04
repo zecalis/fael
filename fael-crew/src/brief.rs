@@ -9,7 +9,7 @@ use std::fmt::Write;
 
 /// How a chunk's state moves — one copy, in fael-core (kickoff prints it too).
 /// `rules_start` is the start render without the pre-start optional advice.
-pub use fael_core::work::{rules, rules_full, rules_start};
+pub use super::workitems::{rules, rules_full, rules_start};
 
 /// A heading a brief carries by default: Goal, Scope, Done, Constraints (any numbering);
 /// `few` = Goal and Done only, for a chunk that names what else it reads.
@@ -27,7 +27,7 @@ fn base(heading: &str, few: bool) -> bool {
 /// their output.
 fn resume(o: &mut String, p: &Prev) {
     // the board's 30-min line: a live turn last seen before it reads stalled
-    let stale = fael_core::rfc3339(fael_core::now_ms().saturating_sub(30 * 60 * 1000));
+    let stale = crate::ids::rfc3339(crate::ids::now_ms().saturating_sub(30 * 60 * 1000));
     let at = p.last_seen.as_deref().unwrap_or(&p.started);
     let seen = match &p.last_seen {
         Some(s) => s.clone(),

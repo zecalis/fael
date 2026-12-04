@@ -34,7 +34,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn init() -> (PathBuf, PathBuf) {
-    let tmp = std::env::temp_dir().join(format!("fael-start-scope-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-start-scope-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);

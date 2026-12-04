@@ -88,7 +88,7 @@ pub struct Chunk {
     /// file, prefix = dir covers file); skipped from JSON until o4 serializes
     /// it — the golden pins chunk keys, so the shape stays byte-identical.
     #[serde(skip)]
-    pub overlap_classes: Vec<(String, fael_core::OverlapClass)>,
+    pub overlap_classes: Vec<(String, crate::overlap::OverlapClass)>,
     pub pair: Vec<String>,
     pub stalled: bool,
     pub ended: bool,
@@ -219,7 +219,7 @@ pub struct Handoff {
 /// client-reported attribution t2+t3 write, and where the money went.
 /// Old rows stay NULL (never backfilled); every cost number rides with its
 /// unknown-% so a reader never mistakes a partial sum for a total.
-/// A size hint (`fael_core::stats::is_hint`) is not a reported model:
+/// A size hint (`crate::state::is_hint`) is not a reported model:
 /// `with_client_model` needs client AND a non-hint model, `hint_only` counts
 /// every hint-model row under `hint only` instead of under a `client/model`
 /// group, and `none` is the remainder — so the board uses the same
@@ -775,7 +775,7 @@ fn is_opencode(client: &Option<String>, model: &Option<String>) -> bool {
 /// oldest first. Agent-started = a worktree is recorded (every `chunk
 /// start` binds one; board-launched launcher rows may lack it).
 fn summarize(rows: &[ModelRowIn]) -> Models {
-    let is_hint = fael_core::stats::is_hint;
+    let is_hint = crate::state::is_hint;
     let total = rows.len();
     let with_client_model = rows
         .iter()
@@ -896,7 +896,7 @@ fn handoff_for(
 pub struct Dodge {
     pub uid: String,
     pub title: String,
-    pub class: fael_core::OverlapClass,
+    pub class: crate::overlap::OverlapClass,
     pub files: Vec<String>,
     pub branch: Option<String>,
     pub worktree: Option<String>,
@@ -928,7 +928,7 @@ impl Store {
         }
         let mine: Vec<String> = diff
             .iter()
-            .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+            .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
             .cloned()
             .collect();
         if mine.is_empty() {
@@ -973,12 +973,12 @@ impl Store {
                     .map(str::trim)
                     .filter(|l| !l.is_empty())
                     .map(String::from)
-                    .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+                    .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
                     .collect()
             } else {
                 raw_touched
                     .into_iter()
-                    .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+                    .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
                     .collect()
             };
             if effective.is_empty() {
@@ -989,13 +989,13 @@ impl Store {
                 .filter(|f| {
                     effective
                         .iter()
-                        .any(|p| fael_core::under(f, p) || fael_core::under(p, f))
+                        .any(|p| crate::overlap::under(f, p) || crate::overlap::under(p, f))
                 })
                 .cloned()
                 .collect();
             if !hit.is_empty() {
-                let class = fael_core::overlap_class(&mine, &effective)
-                    .unwrap_or(fael_core::OverlapClass::Prefix);
+                let class = crate::overlap::overlap_class(&mine, &effective)
+                    .unwrap_or(crate::overlap::OverlapClass::Prefix);
                 out.push(Dodge {
                     uid: pu,
                     title,

@@ -38,7 +38,7 @@ fn git(d: &Path, args: &[&str]) -> String {
 }
 
 fn repo() -> (PathBuf, String) {
-    let d = std::env::temp_dir().join(format!("fael-workfile-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-workfile-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     std::fs::create_dir_all(d.join("src")).unwrap();

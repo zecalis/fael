@@ -28,7 +28,7 @@ fn fael(dir: &Path, state: &Path, args: &[&str]) -> String {
 
 #[test]
 fn an_agents_cut_has_no_ledger_the_plain_board_does() {
-    let tmp = std::env::temp_dir().join(format!("fael-lean-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-lean-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(d.join("src")).unwrap();
     std::fs::write(d.join("src/a.rs"), "").unwrap();
@@ -67,7 +67,7 @@ fn an_agents_cut_has_no_ledger_the_plain_board_does() {
 /// board that reads as live (issue 01M7TAZ1).
 #[test]
 fn project_cut_reads_one_repo_and_an_unknown_name_fails() {
-    let tmp = std::env::temp_dir().join(format!("fael-project-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-project-{}", fael_crew::ids::ulid()));
     let state = tmp.join("state");
     let repo = |name: &str| {
         let d = tmp.join(name);

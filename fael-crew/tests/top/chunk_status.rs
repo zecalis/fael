@@ -31,7 +31,7 @@ fn git(d: &Path, args: &[&str]) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-status-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-status-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     std::fs::create_dir_all(d.join("src")).unwrap();

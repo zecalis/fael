@@ -43,7 +43,7 @@ fn ship(d: &Path, state: &Path, uid: &str, branch: &str, file: &str) {
 
 #[test]
 fn accept_merged_lands_only_the_review_chunks_on_the_base() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-merged-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-merged-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     let d = d.canonicalize().unwrap();

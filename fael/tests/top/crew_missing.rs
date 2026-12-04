@@ -80,9 +80,14 @@ fn crew_verbs_name_the_install_command_and_core_verbs_still_work() {
     let id = out.split(['[', ']']).nth(1).unwrap_or_default().to_string();
     let (ok, out, err) = run(&bin, &work, &["close", &id, "done"]);
     assert!(ok, "{out}{err}");
-    // help for the crew verbs still prints without it
-    let (ok, out, _) = run(&bin, &work, &["chunk", "--help"]);
-    assert!(ok && out.contains("fael chunk start <uid>"), "{out}");
+    // help for the crew verbs needs the binary too: without it even
+    // `fael chunk --help` names the install command (crate-cut: crew help
+    // lives in fael-crew now, fael keeps only the missing-binary line)
+    let (ok, _, err) = run(&bin, &work, &["chunk", "--help"]);
+    assert!(
+        !ok && err.contains("cargo install --path fael-crew"),
+        "{err}"
+    );
     // help for the core still prints without crew
     let (ok, out, _) = run(&bin, &work, &["--help"]);
     assert!(ok && out.contains("fael add"), "{out}");

@@ -42,7 +42,7 @@ fn out(d: &Path, args: &[&str]) -> String {
 
 /// A repo with a bare origin, `main` pushed and `origin/HEAD` set; returns (repo, state).
 fn repo() -> (PathBuf, PathBuf) {
-    let tmp = std::env::temp_dir().join(format!("fael-start-branch-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-start-branch-{}", fael_crew::ids::ulid()));
     let (origin, d, state) = (tmp.join("origin"), tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     git(&tmp, &["init", "-q", "--bare", "origin"]);
@@ -230,7 +230,7 @@ fn joint_modes_seat_per_mode_and_no_worktree_touches_nothing() {
                 "switch",
                 "-q",
                 "-c",
-                &format!("p-{}", fael_core::ulid().to_lowercase()),
+                &format!("p-{}", fael_crew::ids::ulid().to_lowercase()),
                 "main",
             ],
         );

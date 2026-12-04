@@ -6,15 +6,15 @@
 use std::collections::HashSet;
 
 /// One cited row's line, without the leading `- `: `<id> — <state> — <title>[ · fael verify <id>]`.
-pub(crate) fn cited_lines(title: &str, brief: &str, log: &fael_core::Log) -> Vec<String> {
-    let shut = fael_core::closed(log);
-    let gone = fael_core::superseded(log);
-    let succ = fael_core::successors(log);
-    let keys = fael_core::keys(log, None);
+pub(crate) fn cited_lines(title: &str, brief: &str, log: &fael_crew::ledger::Log) -> Vec<String> {
+    let shut = fael_crew::ledger::closed(log);
+    let gone = fael_crew::ledger::superseded(log);
+    let succ = fael_crew::ledger::successors(log);
+    let keys = fael_crew::ledger::keys(log, None);
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out = Vec::new();
-    for tok in fael_core::id_tokens(&format!("{title} {brief}")) {
-        let fael_core::Ref::One(row) = fael_core::ref_state(log, tok) else {
+    for tok in fael_crew::ledger::id_tokens(&format!("{title} {brief}")) {
+        let fael_crew::ledger::Ref::One(row) = fael_crew::ledger::ref_state(log, tok) else {
             continue;
         };
         if !seen.insert(row.id.as_str()) {
@@ -23,10 +23,10 @@ pub(crate) fn cited_lines(title: &str, brief: &str, log: &fael_core::Log) -> Vec
         out.push(line(row, &shut, &gone, &succ, log));
     }
     for k in &keys {
-        if !fael_core::names_key(&format!("{title} {brief}"), &k.key) {
+        if !fael_crew::ledger::names_key(&format!("{title} {brief}"), &k.key) {
             continue;
         }
-        let hits: Vec<&fael_core::Row> = log
+        let hits: Vec<&fael_crew::ledger::Row> = log
             .rows
             .iter()
             .filter(|r| r.key.as_deref() == Some(k.key.as_str()))
@@ -41,11 +41,11 @@ pub(crate) fn cited_lines(title: &str, brief: &str, log: &fael_core::Log) -> Vec
 }
 
 fn line(
-    row: &fael_core::Row,
+    row: &fael_crew::ledger::Row,
     shut: &HashSet<&str>,
     gone: &HashSet<&str>,
     succ: &std::collections::HashMap<&str, &str>,
-    log: &fael_core::Log,
+    log: &fael_crew::ledger::Log,
 ) -> String {
     let title = row.display_title();
     let mut s = if gone.contains(row.id.as_str()) {
@@ -68,7 +68,7 @@ fn line(
 }
 
 /// A row `fael verify` can re-run: its text carries both a `cmd:` and a `result:` line.
-fn has_verify(row: &fael_core::Row) -> bool {
+fn has_verify(row: &fael_crew::ledger::Row) -> bool {
     let mut cmd = false;
     let mut result = false;
     for l in row.text.lines() {
@@ -89,8 +89,8 @@ fn has_verify(row: &fael_core::Row) -> bool {
 mod tests {
     use super::cited_lines;
 
-    fn row(id: &str, text: &str) -> fael_core::Row {
-        fael_core::Row {
+    fn row(id: &str, text: &str) -> fael_crew::ledger::Row {
+        fael_crew::ledger::Row {
             id: id.into(),
             kind: "decision".into(),
             text: text.into(),
@@ -105,12 +105,11 @@ mod tests {
         let old = row("01M0000000000000000000003", "old way");
         let mut next = row("01M0000000000000000000004", "new way");
         next.supersedes = Some(old.id.clone());
-        let mut close = fael_core::Row::new("x", "note", "was broken → fixed", vec![]);
+        let mut close = fael_crew::ledger::Row::new("x", "note", "was broken → fixed", vec![]);
         close.reference = Some(shut.id.clone());
-        let log = fael_core::Log {
+        let log = fael_crew::ledger::Log {
             rows: vec![open, shut, old, next],
             closes: vec![close],
-            ..Default::default()
         };
         let lines = cited_lines(
             "t",
@@ -134,7 +133,7 @@ mod tests {
     #[test]
     fn a_cmd_result_row_adds_verify() {
         let r = row("01M0000000000000000000001", "hit\ncmd: echo 1\nresult: 1");
-        let log = fael_core::Log {
+        let log = fael_crew::ledger::Log {
             rows: vec![r],
             ..Default::default()
         };

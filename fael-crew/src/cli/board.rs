@@ -190,9 +190,9 @@ fn read(root: &Path, at: &str, stale: &str, a: &Args) -> Option<Project> {
 
 /// Now, and the RFC 3339 time 30 min ago: a live run last seen before it is `stalled`.
 pub(crate) fn clock() -> (String, String) {
-    let ms = fael_core::now_ms();
-    let stale = fael_core::rfc3339(ms.saturating_sub(30 * 60 * 1000));
-    (fael_core::rfc3339(ms), stale)
+    let ms = fael_crew::ids::now_ms();
+    let stale = fael_crew::ids::rfc3339(ms.saturating_sub(30 * 60 * 1000));
+    (fael_crew::ids::rfc3339(ms), stale)
 }
 
 impl Project {
@@ -315,9 +315,9 @@ fn lean(chunks: &mut [BoardChunk]) {
 /// from the brief against the ledger (read once), `drift` of the running chunks.
 fn fill_left_stale(s: &Store, r: &crate::Repo, chunks: &mut [BoardChunk], main: Option<&str>) {
     let log = crate::read(r);
-    let shut = fael_core::closed(&log);
-    let gone = fael_core::superseded(&log);
-    let keys = fael_core::keys(&log, None);
+    let shut = fael_crew::ledger::closed(&log);
+    let gone = fael_crew::ledger::superseded(&log);
+    let keys = fael_crew::ledger::keys(&log, None);
     let states = s.chunk_states().unwrap_or_default();
     let open_tok = |tok: &str| -> bool {
         let up = tok.to_uppercase();
@@ -334,13 +334,13 @@ fn fill_left_stale(s: &Store, r: &crate::Repo, chunks: &mut [BoardChunk], main: 
         if seen_chunk {
             return chunk_open;
         }
-        match fael_core::ref_state(&log, tok) {
-            fael_core::Ref::One(row) => {
+        match fael_crew::ledger::ref_state(&log, tok) {
+            fael_crew::ledger::Ref::One(row) => {
                 !shut.contains(row.id.as_str()) && !gone.contains(row.id.as_str())
             }
             // ambiguous: surface it — the owner decides
-            fael_core::Ref::Many(_) => true,
-            fael_core::Ref::Missing => false,
+            fael_crew::ledger::Ref::Many(_) => true,
+            fael_crew::ledger::Ref::Missing => false,
         }
     };
     for c in chunks.iter_mut() {
@@ -493,7 +493,7 @@ fn lists(at: String, projects: Vec<&Project>) -> Board<'_> {
             if !holder {
                 continue;
             }
-            if *class == fael_core::OverlapClass::Exact {
+            if *class == fael_crew::overlap::OverlapClass::Exact {
                 if exact.is_none() {
                     exact = Some(partner);
                 }

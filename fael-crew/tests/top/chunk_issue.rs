@@ -44,9 +44,39 @@ fn issue_open(b: &Value) -> Vec<String> {
         .collect()
 }
 
+/// crate-cut (5d): a chunk whose scope holds an open issue prints that issue
+/// id in its start brief — the ledger read rides `fael find --json`, and a
+/// silently-empty read would print no id at all.
+#[test]
+fn scope_open_issue_prints_its_id_in_the_start_brief() {
+    let d = std::env::temp_dir().join(format!("fael-issue-json-{}", fael_crew::ids::ulid()));
+    std::fs::create_dir_all(&d).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q", "-b", "main"])
+            .current_dir(&d)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let issue = row(&d, &["add", "issue", "scope bug", "--files", "a.rs"]);
+    let (ok, uid, err) = fael(
+        &d,
+        &["chunk", "add", "fix", "--brief", "b", "--scope", "a.rs"],
+    );
+    assert!(ok, "{err}");
+    let uid = uid.trim().to_string();
+    let (ok, brief, err) = fael(&d, &["chunk", "start", &uid, "--run", "R"]);
+    assert!(ok, "{err}");
+    assert!(
+        brief.contains(&issue),
+        "start brief names the open issue on its scope {issue}:\n{brief}"
+    );
+}
+
 #[test]
 fn a_chunk_fixes_open_issues_and_the_board_follows_it() {
-    let d = std::env::temp_dir().join(format!("fael-issue-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-issue-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     let mut git = Command::new("git");
     assert!(
@@ -161,7 +191,7 @@ fn a_chunk_fixes_open_issues_and_the_board_follows_it() {
 /// purged id as not found — one line each in the `ledger issues` block.
 #[test]
 fn linked_issues_show_state_at_start() {
-    let d = std::env::temp_dir().join(format!("fael-issue-state-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-issue-state-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")
@@ -250,7 +280,7 @@ fn linked_issues_show_state_at_start() {
 /// it and says so, a closed issue is rejected — exact field values asserted.
 #[test]
 fn chunk_edit_links_issues_with_scope_approval() {
-    let d = std::env::temp_dir().join(format!("fael-issue-edit-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-issue-edit-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")

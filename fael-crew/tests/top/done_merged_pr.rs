@@ -35,7 +35,7 @@ fn git(dir: &Path, args: &[&str]) {
 
 /// A repo on `main` (origin/HEAD set) whose last commit is `title`, touching `file`.
 fn init(title: &str, file: &str) -> (PathBuf, PathBuf) {
-    let tmp = std::env::temp_dir().join(format!("fael-done-merged-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-done-merged-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);

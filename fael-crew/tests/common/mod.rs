@@ -162,7 +162,7 @@ fn probe_fael() -> PathBuf {
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
     // `show` is an alias for `export`: named in PLAN_VERBS but not in the usage line.
-    let missing: Vec<&&str> = fael_core::work::PLAN_VERBS
+    let missing: Vec<&&str> = fael_crew::workitems::PLAN_VERBS
         .iter()
         .filter(|v| **v != "show" && !out.contains(**v))
         .collect();

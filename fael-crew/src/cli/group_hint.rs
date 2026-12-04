@@ -35,7 +35,7 @@ pub(crate) fn shares(id: &str, files: &[String], others: &[(String, Vec<String>)
 }
 
 fn same_file(a: &[String], b: &[String]) -> bool {
-    fael_core::overlap_class(a, b) == Some(fael_core::OverlapClass::Exact)
+    fael_crew::overlap::overlap_class(a, b) == Some(fael_crew::overlap::OverlapClass::Exact)
 }
 
 #[cfg(test)]

@@ -26,7 +26,7 @@ fn fael(dir: &Path, args: &[&str]) -> String {
 
 #[test]
 fn an_owner_issue_is_apart_and_empty_hints_are_still_sent() {
-    let d = std::env::temp_dir().join(format!("fael-sweep-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-sweep-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     let git = Command::new("git")
         .args(["init", "-q", "-b", "main"])

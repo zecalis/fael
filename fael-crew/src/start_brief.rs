@@ -13,7 +13,7 @@ impl Store {
     pub fn show(&self, key: &str) -> Result<Brief, String> {
         let tx = self.conn.unchecked_transaction().map_err(err)?;
         let (id, _, state, ..) = lookup(&tx, key)?.ok_or_else(|| no_chunk(key))?;
-        let stale = fael_core::rfc3339(fael_core::now_ms().saturating_sub(30 * 60 * 1000));
+        let stale = crate::ids::rfc3339(crate::ids::now_ms().saturating_sub(30 * 60 * 1000));
         brief(&tx, id, u32::from(state == "running"), None, &stale)
     }
 }

@@ -67,7 +67,7 @@ pub(crate) fn dodge_text(dodges: &[Dodge], handoff: &str) -> String {
             (None, Some(b)) => format!(" on {b}"),
             (None, None) => String::new(),
         };
-        if d.class == fael_core::OverlapClass::Exact {
+        if d.class == fael_crew::overlap::OverlapClass::Exact {
             out += &format!(
                 "dodge: {files} also touched live by {} \"{}\"{seat} — land after {} (rebase order), or split the file, or follow {} (`fael chunk start <uid> --with {} --as follow`)\n",
                 d.uid, d.title, d.uid, d.uid, d.uid
@@ -105,7 +105,7 @@ mod tests {
         assert_eq!(with_earlier("done", &[1503]), "done\nearlier PRs: #1503");
     }
 
-    fn dodge(uid: &str, class: fael_core::OverlapClass, files: &[&str]) -> Dodge {
+    fn dodge(uid: &str, class: fael_crew::overlap::OverlapClass, files: &[&str]) -> Dodge {
         Dodge {
             uid: uid.into(),
             title: "partner".into(),
@@ -119,7 +119,11 @@ mod tests {
     #[test]
     fn dodge_text_warns_exact_with_the_way_out() {
         let out = dodge_text(
-            &[dodge("01P", fael_core::OverlapClass::Exact, &["src/a.rs"])],
+            &[dodge(
+                "01P",
+                fael_crew::overlap::OverlapClass::Exact,
+                &["src/a.rs"],
+            )],
             "did it\nleft: none",
         );
         assert!(
@@ -134,7 +138,11 @@ mod tests {
 
     #[test]
     fn dodge_text_prefix_needs_a_left_ref() {
-        let d = dodge("01P456", fael_core::OverlapClass::Prefix, &["src/a.rs"]);
+        let d = dodge(
+            "01P456",
+            fael_crew::overlap::OverlapClass::Prefix,
+            &["src/a.rs"],
+        );
         let linked = dodge_text(std::slice::from_ref(&d), "did it\nleft: 01P4");
         assert!(linked.contains("linked via --left"), "{linked}");
         let bare = dodge_text(&[d], "did it\nleft: none");

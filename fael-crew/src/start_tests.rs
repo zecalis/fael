@@ -127,7 +127,7 @@ fn a_blocked_chunk_starts_only_with_force() {
 fn two_starts_of_one_chunk_one_wins() {
     // a race shows on some runs only: 30 rounds make one test run catch it
     for _ in 0..30 {
-        let dir = std::env::temp_dir().join(format!("fael-start-{}", fael_core::ulid()));
+        let dir = std::env::temp_dir().join(format!("fael-start-{}", crate::ids::ulid()));
         let path = dir.join("crew.db");
         let c = add(&mut Store::open(&path).unwrap(), "c", Some("brief"));
         let racers: Vec<_> = ["/a", "/b"]

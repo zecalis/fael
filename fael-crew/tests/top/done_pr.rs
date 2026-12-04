@@ -70,7 +70,7 @@ fn repo_with_origin(tmp: &Path, name: &str) -> (PathBuf, PathBuf) {
 
 #[test]
 fn done_takes_the_pr_url_and_refuses_another_repos() {
-    let t = std::env::temp_dir().join(format!("fael-pr-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-pr-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t, "board"), t.join("state"));
     git(
         &d,
@@ -111,7 +111,7 @@ fn done_takes_the_pr_url_and_refuses_another_repos() {
 /// hand-off; a `--pr` that is not the branch's PR gets the one-line fact, never a refusal.
 #[test]
 fn done_takes_several_prs_and_names_the_branchs_when_it_differs() {
-    let t = std::env::temp_dir().join(format!("fael-prs-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-prs-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t, "r"), t.join("state"));
     let f = |args: &[&str]| ok(&d, &state, args);
     let a = f(&["chunk", "add", "a", "--brief", "b"]);
@@ -145,7 +145,7 @@ fn done_takes_several_prs_and_names_the_branchs_when_it_differs() {
 /// 3 lines, uid-ordered. `FAEL_GH_PR_FILES` stands in for the open PR's file list.
 #[test]
 fn done_names_open_done_prs_touching_same_files_and_hides_merged() {
-    let t = std::env::temp_dir().join(format!("fael-pr-cross-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-pr-cross-{}", fael_crew::ids::ulid()));
     let (d, state) = repo_with_origin(&t, "r");
     let f = |args: &[&str]| ok(&d, &state, args);
     let a = f(&[

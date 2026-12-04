@@ -108,7 +108,7 @@ fn check_avoid(p: &Value, gp: &Value, free: &str, a: &str) {
 
 #[test]
 fn the_binary_speaks_board_v1() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&tmp), tmp.join("state"));
     let f = |args: &[&str]| fael(&d, &state, args);
     let a = f(&["chunk", "add", "a", "--brief", "b", "--scope", "src/"]);
@@ -207,7 +207,7 @@ fn the_binary_speaks_board_v1() {
 
 #[test]
 fn a_linked_worktree_pool_and_the_registry() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&tmp), tmp.join("state"));
     let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
     git(
@@ -302,11 +302,11 @@ fn a_linked_worktree_pool_and_the_registry() {
 
 #[test]
 fn a_temp_repo_stays_off_a_real_registry() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let d = repo(&tmp);
     // a state dir outside the temp dir stands in for the owner's
     let state = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("fael-board-{}", fael_core::ulid()))
+        .join(format!("fael-board-{}", fael_crew::ids::ulid()))
         .join("state");
     fael(&d, &state, &["chunk", "add", "x", "--brief", "b"]);
     let reg = state.join("projects");
@@ -320,7 +320,7 @@ fn a_temp_repo_stays_off_a_real_registry() {
 
 #[test]
 fn a_done_plan_shows_counts_and_lists_no_chunk() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&tmp), tmp.join("state"));
     let f = |args: &[&str]| fael(&d, &state, args);
     f(&["plan", "new", "old", "Old work"]);
@@ -358,7 +358,7 @@ fn a_done_plan_shows_counts_and_lists_no_chunk() {
 #[test]
 fn an_empty_registry_names_cwd_in_human_text() {
     // outside any repo, nothing registered: exit 0 names where it looked (01M5H0VZ)
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&tmp).unwrap();
     let state = tmp.join("state");
     std::fs::create_dir_all(&state).unwrap();
@@ -388,7 +388,7 @@ fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 /// the read leaves no trace — no find recorded, no row marked seen (issue 01M4MSMF).
 #[test]
 fn the_ledger_rides_the_board_and_reads_like_nothing() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&tmp), tmp.join("state"));
     for f in ["a.rs", "b.rs", "c.rs"] {
         write(d.join("src").join(f), "");
@@ -443,7 +443,7 @@ fn the_ledger_rides_the_board_and_reads_like_nothing() {
 
 #[test]
 fn a_child_plan_names_its_parent_on_the_board() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&tmp), tmp.join("state"));
     let f = |args: &[&str]| fael(&d, &state, args);
     f(&["plan", "new", "umbrella", "Umbrella"]);

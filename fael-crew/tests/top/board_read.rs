@@ -39,7 +39,7 @@ fn repo(tmp: &Path, name: &str) -> PathBuf {
 }
 
 fn tmp() -> PathBuf {
-    std::env::temp_dir().join(format!("fael-board-read-{}", fael_core::ulid()))
+    std::env::temp_dir().join(format!("fael-board-read-{}", fael_crew::ids::ulid()))
 }
 
 #[test]

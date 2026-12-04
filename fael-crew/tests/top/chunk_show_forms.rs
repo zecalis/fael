@@ -19,7 +19,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> (PathBuf, String) {
-    let d = std::env::temp_dir().join(format!("fael-show-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-show-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")
@@ -100,7 +100,7 @@ fn git_init(d: &Path) {
 
 #[test]
 fn show_elsewhere_names_the_repo_that_holds_the_uid() {
-    let tmp = std::env::temp_dir().join(format!("fael-show-else-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-show-else-{}", fael_crew::ids::ulid()));
     let state = tmp.join("state");
     let (a, b) = (tmp.join("a"), tmp.join("b"));
     std::fs::create_dir_all(&a).unwrap();

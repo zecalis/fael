@@ -28,7 +28,7 @@ fn session_id(s: &str) -> &str {
 fn edits_path(session: &str, root: &Path) -> PathBuf {
     let id = session_id(session);
     let key = session_key(&format!("{id}\0{}", root.to_string_lossy()));
-    fael_core::stats::state_dir()
+    fael_crew::state::state_dir()
         .join("sessions")
         .join("edits")
         .join(format!("{key}.jsonl"))
@@ -37,7 +37,7 @@ fn edits_path(session: &str, root: &Path) -> PathBuf {
 fn started_path(session: &str, root: &Path) -> PathBuf {
     let id = session_id(session);
     let key = session_key(&format!("{id}\0{}", root.to_string_lossy()));
-    fael_core::stats::state_dir()
+    fael_crew::state::state_dir()
         .join("sessions")
         .join(format!("{key}.started"))
 }
@@ -62,7 +62,7 @@ pub(crate) fn resolve_session<'a>(
     if !no_run {
         return None;
     }
-    let native = |s: &str| !s.is_empty() && fael_core::ts_ms(s).is_none();
+    let native = |s: &str| !s.is_empty() && fael_crew::ids::ts_ms(s).is_none();
     if let Some(v) = explicit.map(|v| v.trim().to_string()).filter(|v| native(v)) {
         return Some(v);
     }

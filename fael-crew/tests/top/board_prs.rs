@@ -47,7 +47,7 @@ fn ship(d: &Path, state: &Path, uid: &str, branch: &str, file: &str, done: &[&st
 
 #[test]
 fn an_open_pr_holds_its_scope_and_says_if_it_merges() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-prs-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-prs-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     let d = d.canonicalize().unwrap();
@@ -112,7 +112,7 @@ fn an_open_pr_holds_its_scope_and_says_if_it_merges() {
 /// still succeeds, and a clean branch prints no note.
 #[test]
 fn done_says_which_files_conflict_with_the_base() {
-    let tmp = std::env::temp_dir().join(format!("fael-done-conflict-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-done-conflict-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     let d = d.canonicalize().unwrap();

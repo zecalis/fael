@@ -4,7 +4,7 @@
 //! per signal, so a sweep stops re-reading the whole board and re-finding
 //! every id.
 
-use crate::{Args, Repo, core};
+use crate::{Args, Repo};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::process::ExitCode;
@@ -83,7 +83,7 @@ pub(crate) fn cmd(a: &Args) -> Result<ExitCode, String> {
     let r = crate::repo()?;
     crate::plan::in_repo(&r)?;
     let log = crate::read(&r);
-    let open = core::find(&log, &core::Filter::default());
+    let open = fael_crew::ledger::find(&log, &fael_crew::ledger::Filter);
     let active_scopes = scopes(&r);
     let (owner, issues) = untriaged(&r, &log, &open, &active_scopes)
         .into_iter()
@@ -105,12 +105,18 @@ pub(crate) fn cmd(a: &Args) -> Result<ExitCode, String> {
 }
 
 /// Untriaged open issues with bodies and naming commits — what the sweep judges.
-fn untriaged(r: &Repo, log: &core::Log, open: &[&core::Row], active: &[Scope]) -> Vec<Issue> {
+fn untriaged(
+    r: &Repo,
+    log: &fael_crew::ledger::Log,
+    open: &[&fael_crew::ledger::Row],
+    active: &[Scope],
+) -> Vec<Issue> {
     let fixers = fixers(r);
-    let mut issues: Vec<&core::Row> = open.iter().copied().filter(|x| x.kind == "issue").collect();
+    let mut issues: Vec<&fael_crew::ledger::Row> =
+        open.iter().copied().filter(|x| x.kind == "issue").collect();
     issues.sort_by_key(|x| x.id.clone());
     // a re-filed issue (superseded) links through its newest id — like the board
-    let pred: HashMap<&str, &str> = core::successors(log)
+    let pred: HashMap<&str, &str> = fael_crew::ledger::successors(log)
         .into_iter()
         .map(|(old, new)| (new, old))
         .collect();
@@ -127,7 +133,7 @@ fn untriaged(r: &Repo, log: &core::Log, open: &[&core::Row], active: &[Scope]) -
         }
         false
     };
-    let live: Vec<&&core::Row> = issues
+    let live: Vec<&&fael_crew::ledger::Row> = issues
         .iter()
         .filter(|x| x.held().is_none() && !linked(&x.id))
         .collect();
@@ -182,7 +188,7 @@ fn landed(root: &std::path::Path, base: &str, commits: &[String]) -> Option<Stri
 }
 
 /// Open issues somebody holds (`fael claim`) — claimed work a new chunk avoids.
-fn claimed(open: &[&core::Row]) -> Vec<Claimed> {
+fn claimed(open: &[&fael_crew::ledger::Row]) -> Vec<Claimed> {
     open.iter()
         .filter(|x| x.kind == "issue")
         .filter_map(|x| {
@@ -196,8 +202,8 @@ fn claimed(open: &[&core::Row]) -> Vec<Claimed> {
 }
 
 /// Drifted decisions and notes with the file that moved most and its count.
-fn drifted(log: &core::Log, r: &Repo) -> Vec<Drifted> {
-    fael_core::drift::detail(log, &r.root)
+fn drifted(log: &fael_crew::ledger::Log, r: &Repo) -> Vec<Drifted> {
+    fael_crew::ledger_drift::detail(log, &r.root)
         .into_iter()
         .filter(|(x, _, _, _)| matches!(x.kind.as_str(), "decision" | "note"))
         .map(|(x, top_file, top_count, total)| Drifted {
@@ -302,7 +308,7 @@ mod tests {
 
     #[test]
     fn a_fix_landed_only_when_a_naming_commit_is_on_the_base() {
-        let d = std::env::temp_dir().join(format!("fael-sweep-landed-{}", fael_core::ulid()));
+        let d = std::env::temp_dir().join(format!("fael-sweep-landed-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(&d).unwrap();
         git(&d, &["init", "-q", "-b", "main"]);
         git(&d, &["commit", "-q", "--allow-empty", "-m", "init"]);

@@ -44,7 +44,7 @@ fn branch(dir: &Path) -> String {
 
 #[test]
 fn a_start_on_a_gone_branch_cuts_its_own_branch_and_starts() {
-    let tmp = std::env::temp_dir().join(format!("fael-start-gone-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-start-gone-{}", fael_crew::ids::ulid()));
     let (origin, d, state) = (tmp.join("origin"), tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     git(&tmp, &["init", "-q", "--bare", "origin"]);

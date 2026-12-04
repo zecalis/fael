@@ -21,7 +21,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 
 #[test]
 fn the_followup_brief_prints_the_origins_handoff_and_its_measure() {
-    let d = std::env::temp_dir().join(format!("fael-left-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-left-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")
@@ -88,7 +88,7 @@ fn the_followup_brief_prints_the_origins_handoff_and_its_measure() {
 /// Setup for the e2 gate tests below: a repo, an open linked issue and its started
 /// chunk. Returns the dir, the issue id and the chunk uid.
 fn started_with_issue() -> (std::path::PathBuf, String, String) {
-    let d = std::env::temp_dir().join(format!("fael-left-gate-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-left-gate-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")

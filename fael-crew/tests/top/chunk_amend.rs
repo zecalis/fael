@@ -40,7 +40,7 @@ fn repo(tmp: &Path) -> PathBuf {
 
 #[test]
 fn a_second_done_amends_and_a_brief_edit_after_start_shows_in_note_and_done() {
-    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t), t.join("state"));
     let f = |args: &[&str]| ok(&d, &state, args);
     let a = f(&["chunk", "add", "a", "--brief", "b"]);
@@ -68,7 +68,7 @@ fn a_second_done_amends_and_a_brief_edit_after_start_shows_in_note_and_done() {
 
 #[test]
 fn a_dropped_chunk_is_not_amended() {
-    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t), t.join("state"));
     let a = ok(&d, &state, &["chunk", "add", "a", "--brief", "b"]);
     ok(&d, &state, &["chunk", "drop", &a, "no"]);
@@ -80,7 +80,7 @@ fn a_dropped_chunk_is_not_amended() {
 /// `show` prints it beside the hand-off; dropped chunks stay history.
 #[test]
 fn a_note_lands_on_a_done_chunk_but_not_a_dropped_one() {
-    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t), t.join("state"));
     let f = |args: &[&str]| ok(&d, &state, args);
     let a = f(&["chunk", "add", "a", "--brief", "b"]);
@@ -109,7 +109,7 @@ fn a_note_lands_on_a_done_chunk_but_not_a_dropped_one() {
 fn a_real_done_hints_the_amend_and_review_and_dash_reads_stdin() {
     use std::io::Write;
     use std::process::Stdio;
-    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-amend-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t), t.join("state"));
     let a = ok(&d, &state, &["chunk", "add", "a", "--brief", "b"]);
     ok(
@@ -161,7 +161,7 @@ fn a_real_done_hints_the_amend_and_review_and_dash_reads_stdin() {
 /// run or touched change; correcting to several PRs keeps the last as the board's.
 #[test]
 fn a_done_pr_number_is_correctable_with_pr() {
-    let t = std::env::temp_dir().join(format!("fael-amendpr-{}", fael_core::ulid()));
+    let t = std::env::temp_dir().join(format!("fael-amendpr-{}", fael_crew::ids::ulid()));
     let (d, state) = (repo(&t), t.join("state"));
     let f = |args: &[&str]| ok(&d, &state, args);
     let a = f(&["chunk", "add", "a", "--brief", "b"]);

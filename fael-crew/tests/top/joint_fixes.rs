@@ -31,7 +31,7 @@ fn git(d: &Path, args: &[&str]) {
 
 /// A repo with one commit and the worktrees `names`; returns them in order.
 fn worktrees(names: &[&str]) -> Vec<PathBuf> {
-    let d = std::env::temp_dir().join(format!("fael-joint-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-joint-{}", fael_crew::ids::ulid()));
     let main = d.join("main");
     std::fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);

@@ -32,7 +32,7 @@ fn git(d: &Path, args: &[&str]) {
 /// A repo with one commit and a second worktree `w2`; returns (main, w2).
 fn two_worktrees() -> (PathBuf, PathBuf) {
     let d = std::env::temp_dir()
-        .join(format!("fael-seat-{}", fael_core::ulid()))
+        .join(format!("fael-seat-{}", fael_crew::ids::ulid()))
         .canonicalize_or_self();
     let main = d.join("main");
     std::fs::create_dir_all(&main).unwrap();

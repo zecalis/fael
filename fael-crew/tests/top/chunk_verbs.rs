@@ -21,7 +21,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-chunk-verbs-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-chunk-verbs-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")
