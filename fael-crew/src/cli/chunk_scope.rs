@@ -2,7 +2,7 @@
 //! (issue 01M4Q4HHX) — a typo'd scope silently weakens every overlap check, so it is said;
 //! never refused, a chunk may create the file.
 
-use fael_crew::{Store, overlap};
+use fael_crew::{Store, ids, ledger, overlap, text};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -65,11 +65,11 @@ pub(crate) fn stale_warnings(
     title: &str,
     brief: &str,
     issues: &[String],
-    log: &fael_crew::ledger::Log,
+    log: &ledger::Log,
     uid: &str,
     at_start: bool,
 ) -> Vec<String> {
-    let (shut, keys) = (fael_crew::ledger::closed(log), fael_crew::ledger::keys(log, None));
+    let (shut, keys) = (ledger::closed(log), ledger::keys(log, None));
     stale_warnings_in(title, brief, issues, log, uid, (&shut, &keys), at_start)
 }
 
@@ -79,9 +79,9 @@ pub(crate) fn stale_warnings_in(
     title: &str,
     brief: &str,
     issues: &[String],
-    log: &fael_crew::ledger::Log,
+    log: &ledger::Log,
     uid: &str,
-    (shut, keys): (&HashSet<&str>, &[fael_crew::ledger::KeyUse]),
+    (shut, keys): (&HashSet<&str>, &[ledger::KeyUse]),
     at_start: bool,
 ) -> Vec<String> {
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -134,7 +134,7 @@ pub(crate) fn gate(s: &Store, r: &crate::Repo, uid: &str) -> Result<(), String> 
         return Ok(());
     }
     let log = crate::read(r);
-    let shut = fael_crew::ledger::closed(&log);
+    let shut = ledger::closed(&log);
     if b.issues.is_empty() || b.issues.iter().any(|id| !shut.contains(id.as_str())) {
         return Ok(());
     }
@@ -168,14 +168,14 @@ pub(crate) fn gate(s: &Store, r: &crate::Repo, uid: &str) -> Result<(), String> 
 fn closed_cites_ids(
     title: &str,
     brief: &str,
-    log: &fael_crew::ledger::Log,
-    (shut, keys): (&HashSet<&str>, &[fael_crew::ledger::KeyUse]),
+    log: &ledger::Log,
+    (shut, keys): (&HashSet<&str>, &[ledger::KeyUse]),
 ) -> Vec<(String, String, String)> {
     let text = format!("{title} {brief}");
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out = Vec::new();
-    for tok in fael_crew::ledger::id_tokens(&text) {
-        let fael_crew::ledger::Ref::One(row) = fael_crew::ledger::ref_state(log, tok) else {
+    for tok in ledger::id_tokens(&text) {
+        let ledger::Ref::One(row) = ledger::ref_state(log, tok) else {
             continue;
         };
         if !shut.contains(row.id.as_str()) || !seen.insert(row.id.as_str()) {
@@ -188,10 +188,10 @@ fn closed_cites_ids(
         ));
     }
     for k in keys {
-        if !fael_crew::ledger::names_key(&text, &k.key) {
+        if !ledger::names_key(&text, &k.key) {
             continue;
         }
-        let hits: Vec<&fael_crew::ledger::Row> = log
+        let hits: Vec<&ledger::Row> = log
             .rows
             .iter()
             .filter(|r| r.key.as_deref() == Some(k.key.as_str()))
@@ -224,7 +224,7 @@ fn closed_line(cite: &str, first: &str, uid: &str, at_start: bool) -> String {
 
 /// The text a row was closed with, first line: the newest close row wins, else the folded
 /// `closed.text` a compacted row carries.
-pub(crate) fn close_first_line(log: &fael_crew::ledger::Log, id: &str) -> String {
+pub(crate) fn close_first_line(log: &ledger::Log, id: &str) -> String {
     let from_close = log
         .closes
         .iter()
@@ -253,7 +253,7 @@ fn missing(at: &Path, p: &str) -> Option<String> {
     if !at.join(dir).is_dir() {
         return Some(format!("names nothing: no directory {dir:?}"));
     }
-    fael_crew::text::sibling_suggest(at, p).map(|near| format!("is not on disk — {near:?}?"))
+    text::sibling_suggest(at, p).map(|near| format!("is not on disk — {near:?}?"))
 }
 
 /// The brief is the planner's text, never the rendered start. A warning only: the scope is
@@ -404,7 +404,7 @@ fn paths(text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clauses, is_check_line, stale_warnings};
+    use super::{clauses, is_check_line, ledger, stale_warnings};
 
     #[test]
     fn check_run_verify_lines_are_run_mentions_not_edits() {
@@ -435,29 +435,29 @@ mod tests {
         assert!(is_check_line(c[1]));
     }
 
-    fn log_with_closed_and_open() -> fael_crew::ledger::Log {
-        let shut = fael_crew::ledger::Row {
+    fn log_with_closed_and_open() -> ledger::Log {
+        let shut = ledger::Row {
             id: "01M0000000000000000000001".into(),
             kind: "decision".into(),
             text: "cash basis".into(),
             key: Some("test:cash-basis-edges".into()),
             ..Default::default()
         };
-        let open = fael_crew::ledger::Row {
+        let open = ledger::Row {
             id: "01M0000000000000000000002".into(),
             kind: "decision".into(),
             text: "deferred work stays open".into(),
             key: Some("test:open-topic".into()),
             ..Default::default()
         };
-        let close = fael_crew::ledger::Row {
+        let close = ledger::Row {
             id: "01M0000000000000000000003".into(),
             reference: Some(shut.id.clone()),
             text: "shipped in v2\nmore detail".into(),
             ts: "2026-10-12T00:00:00Z".into(),
             ..Default::default()
         };
-        fael_crew::ledger::Log {
+        ledger::Log {
             rows: vec![shut, open],
             closes: vec![close],
             ..Default::default()
@@ -495,7 +495,7 @@ mod tests {
         );
         // a missing key, an unknown id and a key shared by two rows stay silent
         let mut dup = log.clone();
-        dup.rows.push(fael_crew::ledger::Row {
+        dup.rows.push(ledger::Row {
             id: "01M0000000000000000000004".into(),
             kind: "decision".into(),
             text: "same key again".into(),

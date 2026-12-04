@@ -2,13 +2,14 @@
 //! only hands the argv over. The child inherits stdin and stdout; its stderr is copied through
 //! as it arrives and kept, so a reject it printed is still counted in the usage log here.
 
-use crate::{Args, hook};
+use crate::hook;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 
-/// The verbs that live in `fael-crew`.
-const VERBS: [&str; 5] = ["plan", "chunk", "board", "sweep", "run"];
+/// The verbs that live in `fael-crew` (crate-cut: their help lives there too,
+/// and `hook::friction::command` names them so usage rows keep their command).
+pub(crate) const VERBS: [&str; 5] = ["plan", "chunk", "board", "sweep", "run"];
 
 /// Not found: say how to get it (one line, exit 1).
 const MISSING: &str =
@@ -28,20 +29,29 @@ fn locate() -> Option<PathBuf> {
     })
 }
 
-/// `Some(exit code)` when `argv` is a crew verb — run, counted, and its exit code returned —
-/// else `None` and `fael` carries on.
+/// `Some(exit code)` when `argv` names a crew verb — run, counted, and its exit code returned —
+/// else `None` and `fael` carries on. The verb is read off the raw argv, not
+/// the parser: a `--help`/`-h` flag never parses, but `fael chunk --help` is
+/// still crew's to answer (comment at the call site). `--` ends the scan.
 pub(crate) fn dispatch(argv: &[String]) -> Option<ExitCode> {
-    let a = Args::parse(argv.to_vec()).ok()?;
-    let cmd = a.pos.first()?.as_str();
-    if !VERBS.contains(&cmd) {
+    let mut words = argv
+        .iter()
+        .take_while(|x| *x != "--")
+        .filter(|x| !x.starts_with('-'));
+    let first = words.next().map(String::as_str);
+    let second = words.next().map(String::as_str);
+    let crew = match first {
+        Some(c) if VERBS.contains(&c) => true,
+        // `fael help <verb>`: the help request names the verb second
+        Some("help") if second.is_some_and(|w| VERBS.contains(&w)) => true,
+        _ => false,
+    };
+    if !crew {
         return None;
     }
     let Some(bin) = locate() else {
-        // the help text is fael-core's: it reads the same without the binary to run the verb
-        if crate::help::is_request(argv) {
-            println!("{}", crate::help::for_argv(argv));
-            return Some(ExitCode::SUCCESS);
-        }
+        // crate-cut: crew help lives in fael-crew now — without the binary
+        // even a help request only says how to install it.
         eprintln!("{MISSING}");
         return Some(ExitCode::FAILURE);
     };

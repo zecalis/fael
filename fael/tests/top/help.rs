@@ -50,7 +50,7 @@ fn per_command_help_and_short_errors() {
     }
     // the default help lists the 7 core commands plus the unguided GAP
     // (next/keys/compact/intake stay shown — owner 2026-10-19) and the --all
-    // line; chunk/plan/board stay hidden until --all
+    // line; crew verbs live in fael-crew now (crate-cut), not even under --all
     for args in [&["--help"][..], &["-h"][..], &["help"][..], &[][..]] {
         let (ok, out, err) = fael(&d, args);
         assert!(ok, "{args:?} {err}");
@@ -74,7 +74,7 @@ fn per_command_help_and_short_errors() {
             !out.contains("more commands:"),
             "core help lists the rest: {out}"
         );
-        for hidden in ["chunk", "plan", "board", "kickoff", "install", "mv"] {
+        for hidden in ["kickoff", "install", "mv"] {
             assert!(
                 !out.lines().any(|l| l.trim_start().starts_with(hidden)),
                 "{hidden} leaks into core help: {out}"
@@ -91,7 +91,7 @@ fn per_command_help_and_short_errors() {
                 && out.contains("mv <old> <new>"),
             "{out}"
         );
-        for present in ["chunk", "plan", "board"] {
+        for present in ["hook", "vault", "restore"] {
             assert!(
                 out.contains(&format!("  {present}")),
                 "{present} missing: {out}"
@@ -215,7 +215,7 @@ fn core_help_hides_advanced_flags_and_all_shows_them() {
     }
     // no core override: close/claim show the same text either way;
     // hidden workflow commands keep their full own --help
-    for cmd in ["close", "claim", "chunk", "plan", "board"] {
+    for cmd in ["close", "claim"] {
         let (_, core, _) = fael(&d, &[cmd, "--help"]);
         let (_, full, _) = fael(&d, &[cmd, "--help", "--all"]);
         assert_eq!(core, full, "{cmd}");

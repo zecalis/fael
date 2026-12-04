@@ -4,7 +4,7 @@
 
 use crate::plan::db;
 use crate::{Args, Repo, core, repo};
-use fael_crew::{Fields, Here, Store};
+use fael_crew::{Fields, Here, Store, help, ids, ledger, state};
 use std::process::ExitCode;
 
 /// The verbs `chunk` takes — what usage lines and the call line's `sub` name.
@@ -15,7 +15,7 @@ pub(crate) const USAGE: &str = "fael chunk add|show|status|start|edit|move|note|
 
 pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {
     if rest.is_empty() {
-        println!("{}", fael_crew::help::bare("chunk").unwrap_or_default());
+        println!("{}", help::bare("chunk").unwrap_or_default());
         return Ok(ExitCode::SUCCESS);
     }
     let r = crate::chunk_seat::repo_for(a, rest)?;
@@ -70,7 +70,7 @@ fn in_plan(a: &Args, rest: &[String], r: &Repo) -> Result<Option<(Args, Vec<Stri
     let uid = match s.uid_in(key, &plan) {
         // `start` runs the one chunk the uid names: a uid is unique across plans, so the
         // plan it sits in is a fact fael holds, not a guess — say so and start it
-        Err(e) if verb == "start" && fael_crew::ids::looks_like_id(key) && e.contains("is in plan") => {
+        Err(e) if verb == "start" && ids::looks_like_id(key) && e.contains("is in plan") => {
             let uid = s.uid_any(key).map_err(|_| e)?;
             eprintln!("note: chunk {uid} is not in plan {plan} — started from the plan it sits in");
             uid
@@ -93,7 +93,7 @@ pub(crate) fn row_id(r: &Repo, e: String) -> String {
     else {
         return e;
     };
-    match fael_crew::ledger::resolve_row(&crate::read(r), key) {
+    match ledger::resolve_row(&crate::read(r), key) {
         Ok(row) => format!(
             "rejected: {key} is a ledger {}, not a chunk — `fael find {key}` reads it, `fael board` lists the chunk uids",
             row.kind
@@ -106,7 +106,7 @@ pub(crate) fn row_id(r: &Repo, e: String) -> String {
 }
 
 fn verb(a: &Args, rest: &[String], r: &Repo) -> Result<ExitCode, String> {
-    let now = fael_crew::ids::rfc3339(fael_crew::ids::now_ms());
+    let now = ids::rfc3339(ids::now_ms());
     let wt = r.root.to_string_lossy().into_owned();
     let branch = crate::journal::head_branch(&r.root);
     let run = a.one("run");
@@ -361,7 +361,7 @@ pub(crate) fn run_end(a: &Args, run: &str) -> Result<ExitCode, String> {
                 None => {}
             }
         }
-        st.run_end(run, cost, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()))?;
+        st.run_end(run, cost, &ids::rfc3339(ids::now_ms()))?;
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -372,7 +372,7 @@ pub(crate) fn held(session: &str) -> Option<std::path::PathBuf> {
     session
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-')
-        .then(|| fael_crew::state::state_dir().join("held").join(session))
+        .then(|| state::state_dir().join("held").join(session))
 }
 
 /// `--scope a,b --scope c` → [a, b, c]
@@ -467,10 +467,10 @@ fn issues(r: &Repo, ids: &[String]) -> Result<Vec<String>, String> {
         return Ok(vec![]);
     }
     let log = crate::read(r);
-    let open = fael_crew::ledger::find(&log, &fael_crew::ledger::Filter::default());
+    let open = ledger::find(&log, &ledger::Filter::default());
     ids.iter()
         .map(|id| {
-            let row = fael_crew::ledger::resolve_row(&log, id)?;
+            let row = ledger::resolve_row(&log, id)?;
             if row.kind != "issue" {
                 return Err(format!(
                     "rejected: {} is a {}, not an issue",
@@ -496,11 +496,11 @@ fn edit_issues(r: &Repo, ids: &[String]) -> Result<(Vec<String>, Vec<Vec<String>
         return Ok((vec![], vec![]));
     }
     let log = crate::read(r);
-    let open = fael_crew::ledger::find(&log, &fael_crew::ledger::Filter::default());
+    let open = ledger::find(&log, &ledger::Filter::default());
     let mut out_ids = Vec::new();
     let mut out_files = Vec::new();
     for id in ids {
-        let row = fael_crew::ledger::resolve_row(&log, id)?;
+        let row = ledger::resolve_row(&log, id)?;
         if row.kind != "issue" {
             return Err(format!(
                 "rejected: {} is a {}, not an issue",

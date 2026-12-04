@@ -3,35 +3,79 @@
 //! elsewhere. Labels are per plan, so only a uid or an 8+-char prefix
 //! resolves across repos.
 //!
-//! Crew-owned (crate-cut): scans registered crew.dbs, no fael-core.
+//! Crew-owned (crate-cut): scans the repo registries (the board's `projects`
+//! plus core's ledger-write `repos`), never usage history and never the
+//! ledger — registration, not faked history, is what resolves. No sqlite
+//! outside crew.db opens here; each candidate's own crew.db answers.
 
 use crate::Repo;
+use std::collections::HashSet;
 use std::path::PathBuf;
+
+fn read_list(path: &std::path::Path) -> Vec<PathBuf> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+fn candidates() -> Vec<PathBuf> {
+    let state = fael_crew::state::state_dir();
+    let mut out = vec![];
+    let mut seen = HashSet::new();
+    for p in read_list(&state.join("projects"))
+        .into_iter()
+        .chain(read_list(&state.join("repos")))
+    {
+        if p.as_os_str().is_empty() || !p.exists() {
+            continue;
+        }
+        if seen.insert(p.clone()) {
+            out.push(p);
+        }
+    }
+    out
+}
 
 pub(crate) fn elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
     let t = tok.trim();
-    if t.len() < 8 || !t.starts_with('0') {
+    if !fael_crew::ids::looks_like_id(t) {
         return None;
     }
-    let mut roots = fael_crew::journalx::registered();
+    let home = fael_crew::journalx::main_root_for(&r.root, r.journal.as_deref());
+    let mut seen = HashSet::from([home]);
+    let mut hit: Option<PathBuf> = None;
+    let mut roots = candidates();
     if !roots.iter().any(|p| p == &r.root) {
         roots.push(r.root.clone());
     }
     for root in roots {
-        let fael = root.join(".fael");
         let journal = fael_crew::journalx::journal_root(&root);
+        let main = fael_crew::journalx::main_root_for(&root, journal.as_deref());
+        if !seen.insert(main.clone()) {
+            continue;
+        }
+        let fael = root.join(".fael");
         let db = fael_crew::db_at(journal.as_deref().unwrap_or(&fael));
+        if !db.exists() {
+            continue;
+        }
         let Ok(s) = fael_crew::Store::open(&db) else {
             continue;
         };
         if s.is_chunk(t) {
-            if root == r.root {
-                continue;
+            if hit.is_some() {
+                return None;
             }
-            return Some(root);
+            hit = Some(main);
         }
     }
-    None
+    if hit.as_deref() == Some(home.as_path()) {
+        return None;
+    }
+    hit
 }
 
 /// A full uid names one chunk (uids are fixed-length ULIDs, so the lookup is

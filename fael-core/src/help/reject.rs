@@ -14,16 +14,6 @@ const NO_FLAG: &[(&str, &[&str], &str)] = &[
         &["--status", "--state"],
         "--all adds closed rows, --kind issue lists the open issues",
     ),
-    (
-        "chunk done",
-        &["--amend"],
-        "fael chunk done <uid> \"<new hand-off>\" again amends it (add --pr N[,M...] to also correct the PR)",
-    ),
-    (
-        "chunk done",
-        &["--file", "--stdin", "--handoff-file"],
-        "`-` as the hand-off reads it from stdin: fael chunk done <uid> - < file",
-    ),
 ];
 
 /// (command, flags it takes none of, what to say instead).
@@ -37,16 +27,6 @@ const TAKES_NO: &[(&str, &[&str], &str)] = &[
         "close",
         &["to"],
         "the reason is the last word: fael close <id> \"<why>\"",
-    ),
-    (
-        "chunk done",
-        &["verdict"],
-        "--review clean|fixed|failed says how the review went",
-    ),
-    (
-        "board",
-        &["all"],
-        "the board already lists every registered repo; --plan p or --open narrows it",
     ),
 ];
 
@@ -146,8 +126,10 @@ pub fn with_usage(cmd: &str, msg: String, old: &str) -> String {
 }
 
 /// Crew commands whose verbs each have a synopsis line of their own.
-fn is_verb_cmd(cmd: &str) -> bool {
-    matches!(cmd, "chunk" | "plan" | "run")
+fn is_verb_cmd(_cmd: &str) -> bool {
+    // crew verbs moved to fael-crew with their help (crate-cut): fael-core
+    // knows no verb commands, so a `cmd verb` pair never takes the verb path.
+    false
 }
 
 /// The synopsis line of `cmd`, or of `cmd verb` (`chunk done`) when it has verbs.
@@ -293,26 +275,6 @@ mod tests {
         // same input, same answer
         let a = reject(&argv("find --group"), flag_first.into());
         assert_eq!(a, reject(&argv("find --group"), flag_first.into()));
-    }
-
-    /// A crew verb's reject names that verb's usage and `--help`, never the core `fael --help`.
-    #[test]
-    fn a_chunk_verb_reject_points_at_its_own_usage() {
-        let flag = "rejected: unknown flag --lft — try 'fael --help'";
-        let said = reject(&argv("chunk done u x --lft none"), flag.into());
-        assert!(said.contains("did you mean --left?"), "{said}");
-        assert!(said.contains("usage: fael chunk done <uid>"), "{said}");
-        let no = "rejected: chunk done takes no --verdict — try 'fael --help'";
-        let said = reject(&argv("chunk done u x --verdict pass"), no.into());
-        assert!(said.contains("--review clean|fixed|failed"), "{said}");
-        assert!(!said.contains("try 'fael --help'"), "{said}");
-        // friction since 2026-10-18: `board --all` was retried blind
-        let no = "rejected: board takes no --all — try 'fael --help'";
-        let said = reject(&argv("board --all"), no.into());
-        assert!(
-            said.contains("already lists every registered repo"),
-            "{said}"
-        );
     }
 
     /// `--files a.rs b.rs c.md` joins into one comma list up to the next flag or

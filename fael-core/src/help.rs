@@ -26,33 +26,11 @@ pub fn usage_all() -> String {
     top::usage_all()
 }
 
-/// A bare `fael chunk` / `fael plan`: the few verbs met first, not the whole synopsis.
-pub fn bare(cmd: &str) -> Option<&'static str> {
-    match cmd {
-        "chunk" => Some(
-            "fael chunk — the units of work in a plan
-  start <uid>               claim it and print its brief
-  done <uid> \"<handoff>\"    finish it (--pr N when there is a PR)
-  wait <uid> \"<question>\" --on owner|data
-  show <uid|label>          one chunk as the board has it
-  add \"<title>\"             a new draft (--plan inbox|<plan>)
-  also: status edit move note touch after unafter ask reply apply approve
-  owner: answer accept drop park unpark
-one verb: fael chunk <verb> --help · every flag: fael chunk --help
-uids: fael board --open lists uids (`fael plan export <plan>` lists them per plan)",
-        ),
-        "plan" => Some(
-            "fael plan — sections plus chunks in crew.db
-  list                      every plan
-  export <plan>             read it (--section <key>; --json is the bill)
-  apply <file|-> --dry-run  change it through the bill
-  new <name> \"<title>\"      a new plan
-  park|unpark|done|undone|drop <plan>
-one verb: fael plan <verb> --help · all verbs: fael plan --help
-names: fael plan list lists plans",
-        ),
-        _ => None,
-    }
+/// Crew verbs own their short list in fael-crew now (crate-cut): fael keeps
+/// only the missing-binary line, so a bare `fael chunk` without the binary
+/// says how to install it instead of listing verbs.
+pub fn bare(_cmd: &str) -> Option<&'static str> {
+    None
 }
 
 /// The reject for a known verb called with the wrong arguments: its own synopsis

@@ -105,10 +105,15 @@ fn flag_name(n: &str) -> bool {
 
 pub(crate) fn shape(cmd: &str, argv: &[String]) -> Shape {
     // the verb seat: the word after `chunk`/`plan`, real verb or not — a flag
-    // there is still a flag, but a word there is never a positional
+    // there is still a flag, but a word there is never a positional.
+    // Crew verbs count as commands here (crate-cut: their help moved, but the
+    // shape of their calls did not).
+    let is_cmd = |w: &String| {
+        crate::help::for_command(w).is_some() || crate::crew::VERBS.contains(&w.as_str())
+    };
     let cmd_at = argv
         .iter()
-        .position(|w| !w.starts_with('-') && w != "help" && crate::help::for_command(w).is_some());
+        .position(|w| !w.starts_with('-') && w != "help" && is_cmd(w));
     let seat = cmd_at
         .filter(|_| cmd == "chunk" || cmd == "plan")
         .map(|c| c + 1);

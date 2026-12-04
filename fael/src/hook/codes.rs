@@ -16,21 +16,6 @@ const REJECTS: &[(&str, &str)] = &[
     // fael verify: a row without its cmd/result lines, or one another writer filed
     ("has no 'cmd:'", "invalid_row"),
     ("not this machine's writer", "row_state"),
-    // chunk start refusals (fael-crew joint.rs / start.rs): apart from state moves
-    ("is held by run", "held"),
-    // another live run in this worktree (issue 01M6KHWF): the same family, someone holds the seat
-    ("cannot start here —", "held"),
-    // start-begins branch preparation (fael-crew cli/chunk_branch.rs): the seat
-    // could not be cut past, or no base resolves to cut from
-    ("cannot cut ", "held"),
-    ("cannot switch to", "held"),
-    ("cannot resolve base", "no_branch"),
-    // chunk done refusals (fael-crew chunk.rs / cli/chunk_run.rs): apart from the state move
-    // they once shared `chunk_state` with (note 01M89MGT) — a newer run or another
-    // worktree holds the seat; a linked issue is still open
-    ("no longer holds it", "held"),
-    ("not here (", "held"),
-    ("done refuses —", "linked_open"),
     ("unknown command", "unknown_command"),
     ("unknown tool", "unknown_command"),
     ("unknown chunk verb", "unknown_command"),

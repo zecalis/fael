@@ -25,7 +25,7 @@ fn spans(md: &str) -> impl Iterator<Item = &str> {
 fn docs_cite_only_code_that_exists() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut src = vec![];
-    for krate in ["fael", "fael-core", "fael-crew"] {
+    for krate in ["fael", "fael-core"] {
         walk(&root.join(krate).join("src"), "rs", &mut src);
     }
     let code: String = src

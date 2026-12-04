@@ -129,71 +129,6 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
      git; appends an alias row, the log stays append-only, nothing is rewritten)",
     ),
     (
-        "chunk",
-        "add, start, wait on and finish the chunks of a db plan",
-        "fael chunk <verb> … [--plan p] [--label l] [--title t] [--brief b] [--size S|M|L] [--model m] [--client c] [--scope a/,b.rs] [--reads key,plan/key] [--after uid] [--run R] [--force] [--no-worktree] [--on owner|data] [--until date] [--option A] [--pr N[,M...]] [--out path]
-fael chunk add \"<title>\" [--plan inbox|<plan>] [--label l] [--brief b] [--size S|M|L] [--model m] [--client c] [--scope a/,b.rs] [--reads key,plan/key] [--after uid,…] [--issue id,…] [--wait owner|data --ask \"<q>\" [--option A …] [--until YYYY-MM-DD] [--run R]]
-fael chunk show <uid|label> [--plan p] [--json]
-fael chunk status [<uid>] [--plan p] [--json]
-fael chunk start <uid> [--client c] [--model m] [--run R] [--force] [--no-worktree] [--full]
-fael chunk edit <uid> [--title t] [--label l] [--brief b] [--size S|M|L] [--model m] [--client c] [--scope …] [--reads …]
-fael chunk move <uid> --plan <p>
-fael chunk note <uid> \"<text>\" (reaches the next start; on a closed chunk a follow-up note)
-fael chunk touch <uid> <path>… [--msg \"<what you are doing>\"] [--status \"$(git status --porcelain)\"] [--run R]
-fael chunk wait <uid> \"<question>\" --on owner|data [--until YYYY-MM-DD] [--option \"A\" --option \"B\" …] [--run R]
-fael chunk after <uid> <other> \"<why>\" [--plan p] [--run R]
-fael chunk unafter <uid> <other> \"<why>\" [--plan p]
-fael chunk done <uid> \"<handoff>\" --left none|<id|uid>,… [--pr N[,M...]|owner/repo#N|URL[,M...] | --out <path> | --no-change] [--review clean|fixed|failed] [--run R]
-owner: fael chunk answer|drop|park <uid> \"<text>\" · fael chunk accept|unpark <uid> [--plan p]
-planner: fael chunk apply --json - [--plan p]   (stdin: [{\"op\":\"merge\",\"chunks\":[a,b]} · {\"op\":\"split\",\"chunk\":a,\"into\":[{\"title\":…,\"label\":…,\"brief\":…,\"size\":…,\"model\":…,\"scope\":…,\"reads\":…},…]} · {\"op\":\"pair\",\"chunks\":[a,b]} · {\"op\":\"after\",\"chunk\":a,\"on\":b,\"why\":…}])
-fael chunk approve <uid> [--model M] [--client C] [--plan p]
-    (inbox or a plan from `fael plan new`; add prints
-     the new uid, no brief = draft; add and edit warn on a --scope path whose directory is
-     missing or a typo of a name beside it; --issue links open ledger issues it fixes (its
-     brief prints them; close each once the fix holds, done never does; dropping a chunk whose title or brief contains drop? also closes its linked issues); a --label is unique in its plan and every verb
-     takes it for the uid; --reads names the plan sections it works from (another
-     plan's as plan/key): its brief prints Goal, Done and those, then an index of the
-     rest (no --reads: Goal, Scope, Done, Constraints; one still empty is skipped); show prints one chunk as the board has it, its hand-off,
-     the brief and notes its next start prints; start claims the chunk and its pair in one step (an after between them is met by plan order)
-     and prints the brief, R on its first line — a second start is told who holds it,
-     --force takes it over, and starts one blocked by an after; --no-worktree (a client that writes a file and exits)
-     takes no worktree slot, and from Claude Code without --run binds its session,
-     whose Stop hook keeps the run seen from any cwd; wait, after and done answer only to the worktree of the
-     latest run and end it, or to --run R naming that run; wait --on owner --option offers the answers
-     the owner picks from; done --pr N[,M...] lands in done (push pr is the ok; name every PR, last is the board's) — an owner/repo#N or URL of
-     another repo than this one's origin is refused; a chunk is optional — small one-session work ships without one (agent's call); done without a PR in review until accept; when the run's branch has an open PR, done without --pr takes it from the branch — pass --pr to correct it; done takes the run's branch's diff against origin/HEAD, since the chunk's first start, as the scope
-     and prints each path outside the declared one, unowned or held by another open chunk; --out is copied to <git-common-dir>/fael/out/<uid>/<R>/; edit
-     never changes the state and clears an approval; unafter drops one after edge and keeps it; move puts a chunk at the end of
-     another db plan of this repo with its uid, runs, notes and edges — refused while it
-     runs, into a parked or done plan, or onto a label the plan has; apply runs every op or none —
-     merge and split leave the old chunks replaced and move their after edges to the
-     new ones)",
-    ),
-    (
-        "board",
-        "every registered repo's plans and chunks: needs you, queue, running, blocked",
-        "fael board [--json] [--open] [--plan p] | fael board --json | fael board --drop <root>
-    (the owner's view, run from anywhere: each repo whose crew.db a `fael plan`
-     or `fael chunk` command wrote is listed in ~/.local/state/fael/projects;
-     --json is the app's contract (\"v\": 1, tests/golden/board-v1.json): a removed or
-     retyped key bumps v, a new nullable key does not, and a key absent means null; --open keeps
-     only open chunks — the planner's one read of scope, after and overlaps; --plan
-     keeps one plan's chunks; the text view folds blocked into per-plan counts and
-     --plan lists them; a path in .fael/shared (one prefix per line) is
-     nobody's claim: it never makes an overlap; a repo whose crew.db cannot be read
-     stays listed with its error and the command exits 1; --drop takes a finished repo off the registry until a
-     chunk command there adds it back)",
-    ),
-    (
-        "sweep",
-        "this repo's sweep input: untriaged issues, scopes in flight, drifted rows",
-        "fael sweep --input
-    (one JSON object for the sweep: this repo only — untriaged issues with bodies
-     and the commits naming each one (one git log for every id), to=owner ones apart
-     in `owner`, scopes of open/running/waiting chunks, claimed issues, and drifted decisions/notes
-     with from, the file that moved most and its count)",
-    ),
-    (
         "intake",
         "bring tickets from the team's other systems in as ledger rows",
         "fael intake [<source>]
@@ -209,52 +144,6 @@ fael chunk approve <uid> [--model M] [--client C] [--plan p]
      per ticket: a reopen closes the earlier round, a duplicate from sync is closed on the
      next run, oldest id wins; fael runs
      only `list` and never writes to the source; prints one line per change, then a count)",
-    ),
-    (
-        "plan",
-        "create a plan, export or edit its sections and chunks, park or finish it",
-        "fael plan new <name> \"<title>\" [--app A] [--area dev|marketing] [--parent <plan>] | fael plan list | fael plan export [<plan>] [--json] | fael plan export <plan> --section <key> | fael plan export --since <event-id> | fael plan edit <plan> --section <key> (--replace <old> --with <new> | --append <text>) | fael plan apply <file|-> [--dry-run]
-     | fael plan park|unpark|done|undone|drop <plan> | fael plan lint <plan>
-    (a plan is sections and chunks in <git-common-dir>/fael/crew.db, no file;
-     new: a plan whose chunks live in the db from the start (`fael chunk add --plan`),
-     its text four skeleton sections (1 Goal, 2 Scope, 3 Done criteria, 4 Constraints);
-     --parent <plan> nests it under an umbrella plan of the same app, one level (board
-     --json plans[].parent; the bill header's parent sets it, \"\" clears it);
-     list: one line per plan — the name export takes, its state, its title, and · parent P
-     when it is nested;
-     export: every plan, or the one named (name or app/name), as markdown to stdout — uid,
-     state and fields under each chunk, then the plan's sections in order, each under its
-     heading with its key and the day it last changed; export <plan> --section <key>: that one section; export <plan>
-     --json: the plan as one bill (\"v\": 1) — rev, title, area, parent, state, its
-     sections ({key, title, body}) and a line per planned chunk (uid, label, title, brief,
-     size, model, scope, reads, after); export --since <event-id>: the change feed
-     for backup and fael-sync (\"v\": 1) — db_id, head (the next --since), the events
-     after the id and the current rows they touched, whole (plans, every section of those
-     plans, chunks, the edges out of those chunks, their runs); 0 = everything;
-     edit: one section changed in place, through the same bill and rev check — --replace swaps
-     the one occurrence of <old> (0 or 2 reject), --append adds a paragraph at the end;
-     apply: the bill edited and sent back, one transaction — a stale rev rejects it and
-     writes nothing; a header key left out stays, a section is matched by key (a new key
-     needs a title, {key, drop:true} drops it, one left out stays), a line without uid
-     adds a chunk (no brief = draft), a line with uid edits it (a changed field clears its
-     approval), {uid, drop:true} drops it, a line missing from the bill is left alone, and
-     any change to a running or finished chunk rejects the bill; an optional \"ops\" array
-     takes the `chunk apply` ops; every row shares one event batch; --dry-run prints what
-     it would write and rolls back;
-     park|unpark|done|undone|drop: the plan's state — parked or done leaves the board; `undone` brings a done plan back to active; `drop` deletes an empty plan with no chunks or live children;
-     refused while one of its chunks runs or one of its child plans is not done yet)",
-    ),
-    (
-        "run",
-        "end one chunk start, or mark it seen",
-        "fael run end R [--cost USD]
-    (ends every live run row of start R — the launcher's cleanup after the agent
-     exits; never another start, never a chunk's state; none left exits 0; claims
-     each row's branch diff as done would, and done keeps it (a lead rebases the
-     lane after), and says each path outside the declared scope as done does)
-  --cost USD   what the client reported the run cost (opencode: `opencode session export <sessionID>` `.info.cost`; claude's total_cost_usd), a
-               decimal >= 0; kept on start R's rows and shown as run.cost on the board;
-               headless wrapper: R=$(fael chunk start <uid> --run <new-R> --client <c> --model <m>) && { <run the agent on \"$R\">; fael run end \"$R\" --cost <USD from the client's session export>; }",
     ),
     (
         "restore",

@@ -76,11 +76,13 @@ fn near(e: &str) -> Option<&'static str> {
 
 /// The command a call was about: the first word that is a real command (so
 /// `fael help find` and `fael find --stale` both read `find`), else `?`.
+/// Crew verbs count too (crate-cut: their help moved to fael-crew, but the
+/// usage row still names the command the call ran).
 fn command(argv: &[String]) -> &str {
     argv.iter()
         .find(|a| !a.starts_with('-') && a.as_str() != "help")
         .map(String::as_str)
-        .filter(|c| crate::help::for_command(c).is_some())
+        .filter(|c| crate::help::for_command(c).is_some() || crate::crew::VERBS.contains(c))
         .unwrap_or("?")
 }
 

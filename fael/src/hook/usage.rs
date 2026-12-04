@@ -43,13 +43,8 @@ pub(crate) fn record_found(
     found: &[String],
     (key, files, id): (Option<&str>, &[String], Option<&str>),
 ) {
-    if found.is_empty() {
-        return;
-    }
-    // crate-cut (5d): crew's own ledger reads ride FAEL_FROM_CREW — the agent's
-    // verb already counted when fael handed over, so a crew-internal find
-    // records nothing (the board read leaves the state dir untouched).
-    if std::env::var_os("FAEL_FROM_CREW").is_some() {
+    // crew's own find reads (FAEL_FROM_CREW) record nothing — the verb already counted.
+    if found.is_empty() || std::env::var_os("FAEL_FROM_CREW").is_some() {
         return;
     }
     let session = crate::session::hook_session(root);

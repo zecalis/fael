@@ -185,21 +185,18 @@ fn close_names_the_repo_that_owns_the_id() {
 }
 
 /// `chunk show` with another repo's uid names that repo (one lead tried four repos, 2026-10-14).
+/// Registration, not faked history, is what resolves (crate-cut: crew never
+/// reads usage history) — both repos share one state dir, and the `chunk add`
+/// in the other repo registered it there.
 #[test]
 fn chunk_show_names_the_repo_that_owns_the_uid() {
     let (here, there) = (repo(), repo());
+    let state = std::env::temp_dir().join(format!("fael-find-owner-{}", fael_core::ulid()));
     add(&here, "a row of this repo");
-    let (ok, uid, err) = fael(&there, &["chunk", "add", "Post", "--brief", "Write it"]);
+    let (ok, uid, err) = fael_shared(&there, &state, &["chunk", "add", "Post", "--brief", "Write it"]);
     assert!(ok, "{err}");
     let uid = uid.trim();
-    std::fs::create_dir_all(here.join("state")).unwrap();
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(here.join("state/usage.jsonl"))
-        .unwrap();
-    writeln!(f, "{}", serde_json::json!({"event": "call", "repo": there})).unwrap();
-    let (ok, _, err) = fael(&here, &["chunk", "show", uid]);
+    let (ok, _, err) = fael_shared(&here, &state, &["chunk", "show", uid]);
     let want = format!(
         "rejected: chunk {uid} lives in {} — cd {} && fael chunk show {uid}",
         there.display(),
