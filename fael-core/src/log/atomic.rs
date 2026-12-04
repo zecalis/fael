@@ -118,6 +118,6 @@ pub fn add_close(
     let mut paths = append_many(journal.unwrap_or(fael), &refs)?;
     let cp = paths.pop().expect("two rows");
     let ap = paths.pop().expect("two rows");
-    crate::work::elsewhere::register_store(fael, journal);
+    crate::repos::register_store(fael, journal);
     Ok(((row, ap), (close_row, cp), vec![]))
 }

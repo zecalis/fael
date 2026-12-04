@@ -25,8 +25,7 @@ daemon (decision 01M5C2S7, key product:monetization).
 
 Core (public): add, find, close, bump, claim, doctor, stats, sync, hooks, MCP. fael crew is the owner's
 layer: plan, chunk, board (`fael plan|chunk|board`, hidden from default help; plan `cli-tiers`).
-Target (plan crew-v2, decision 01M8YK4A): core never depends on crew and never reads crew.db; hooks and stats read only the fael-owned work.json/runs.jsonl contracts (§5a/5b); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store.
-Today, until crew-v2 `seam-switch` lands, hooks and stats still read crew.db through `fael_core::work` and fael-crew links fael-core: add no new crew.db read or `work::` call to core. Say "fael crew", never
+Plan crew-v2, decision 01M8YK4A: core never depends on crew and never reads crew.db; hooks, stats, find, claim and kickoff read only the fael-owned work.json/runs.jsonl/chunks.json contracts (§5a/5b, decision 01M913C2); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store. Add no crew.db read to core: a field core needs goes into the contract. Say "fael crew", never
 bare "crew". The crew repo is private: never link it from public docs.
 
 Decision `product:mission` (01M5ABTD): a core change ships when it fixes a bug, cuts noise,

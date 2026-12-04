@@ -32,10 +32,9 @@ pub(crate) fn phantoms(r: &Repo, log: &core::Log, text: &str, skip: &[&str]) -> 
         return vec![];
     }
     // a chunk uid has the same ULID shape: citing the chunk a row is about is no phantom
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
     missing
         .into_iter()
-        .filter(|tok| !core::work::is_chunk(&db, tok))
+        .filter(|tok| !core::chunks_file::is_chunk(r.work_dir(), tok))
         .map(String::from)
         .collect()
 }

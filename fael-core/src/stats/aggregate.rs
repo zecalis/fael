@@ -108,8 +108,8 @@ pub struct Stats {
     pub skipped_temp: usize,
     pub by_event: BTreeMap<String, Count>,
     pub by_client: BTreeMap<String, Count>,
-    /// Model/cost attribution over this clone's crew.db runs (`models.rs`):
-    /// empty when the clone has no crew.db. The caller fills it — `aggregate`
+    /// Model/cost attribution over this clone's runs (`models.rs`):
+    /// empty when the clone has no run files. The caller fills it — `aggregate`
     /// never sees the disk — like `lifecycle` below.
     pub models: Models,
     /// Context size at hook: the prompt size (in + cache-create + cache-read)
@@ -188,7 +188,7 @@ pub struct Stats {
 /// Join parsed usage with pre-loaded logs. `logs` must cover `parsed.repos()`;
 /// a repo with no entry reads as empty (its rows resolve `unknown`). A repo
 /// with no `commits` entry has no fix commits. `runs`/`merges` feed the flow
-/// spans; empty when the clone has no crew.db or git. `prs` is the listed PRs
+/// spans; empty when the clone has no run files or git. `prs` is the listed PRs
 /// for the row join and `prs_merged_total` the search-count total over the
 /// range (`None` = offline/no `gh`, reads unknown, never an error). `since`
 /// is the explicit `--since` ms (`Some(0)` = all): the outcome window for the

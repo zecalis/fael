@@ -9,7 +9,7 @@ use std::process::ExitCode;
 const PLAN_USAGE: &str = "fael plan new <name> \"<title>\" [--app A] [--area dev|marketing] [--parent <plan>] | fael plan list | fael plan export [<plan>] [--json | --section <key>] | fael plan edit <plan> --section <key> (--replace <old> --with <new> | --append <text>) | fael plan apply <file|-> [--dry-run] | fael plan park|unpark|done|undone|drop <plan> | fael plan lint <plan> — try 'fael plan --help'";
 
 /// The verbs `plan` answers — `show` is `export` by another name.
-/// Canonical in `fael-core::work`; the command reuses it.
+/// Canonical in `workitems` (fael keeps a tally-only copy in `fael/src/crew.rs`).
 pub(crate) const VERBS: &[&str] = fael_crew::workitems::PLAN_VERBS;
 
 pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {

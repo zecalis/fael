@@ -219,7 +219,7 @@ fn session_start_shows_held_chunks_last_note_under_the_chunk_line() {
         .find(&format!("this worktree runs chunk {uid}"))
         .unwrap_or_else(|| panic!("chunk line: {out}"));
     let note_pos = ctx
-        .find("last note (claude,")
+        .find("last note (claude")
         .unwrap_or_else(|| panic!("last note with writer client: {out}"));
     assert!(
         note_pos > chunk_pos,
@@ -228,7 +228,7 @@ fn session_start_shows_held_chunks_last_note_under_the_chunk_line() {
     assert!(ctx.contains("stopped at step 3"), "note text: {out}");
     let note_line = ctx
         .lines()
-        .find(|l| l.contains("last note (claude,"))
+        .find(|l| l.contains("last note (claude"))
         .unwrap();
     assert_eq!(note_line.lines().count(), 1, "one line: {note_line}");
     let toks = fael_core::est_tokens(ctx);

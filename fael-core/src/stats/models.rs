@@ -1,5 +1,5 @@
 //! Model/cost attribution for `fael stats` (plan fael-session-friction,
-//! chunk stats-unknown): what share of this clone's crew.db runs carry the
+//! chunk stats-unknown): what share of this clone's runs carry the
 //! client-reported client+model and a cost above zero, and where the money
 //! went. Pure over the loaded run rows: NULL stays NULL, percentages round
 //! to one decimal, empty reads zero (never NaN). Same unknown-% math as the

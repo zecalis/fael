@@ -225,10 +225,10 @@ the same one. Every worktree of a clone shares one journal, so a row filed in on
 in all of them, and `fael doctor` flags local branches whose PR already merged (`[Merged]`) for
 deletion.
 
-## Work context contract (`work.json` / `runs.jsonl`)
+## Work context contract (`work.json` / `runs.jsonl` / `chunks.json`)
 
-Any workflow tool may write these two files; fael hooks read them and never
-change their shape. Path: `<journal>/work.json` (beside `crew.db`) when the
+Any workflow tool may write these files; fael reads them and never
+changes their shape. fael core reads nothing else of a workflow tool's state. Path: `<journal>/work.json` (beside `crew.db`) when the
 checkout has a git journal, else `<root>/.fael/work.json`; `runs.jsonl` sits
 beside it. Every write holds the sibling `work.json.lock` and swaps in a
 renamed temp file. Unknown fields are ignored on read; absent or unparsable
@@ -236,7 +236,7 @@ means no live runs (hooks render nothing, as with no workflow installed).
 
 `work.json` v1: `{"v":1,"runs":[{run, chunk, title, scope[], branch, base,
 worktree, session, client?, model?, cost?, last_seen, touched[], doing?,
-started, drift?:{event, fields[]}, notes:[{id, text, session?, worktree?}]}],
+started, drift?:{event, fields[]}, notes:[{id, text, session?, worktree?, at?}]}],
 "updated"}`. Field ownership: the workflow tool writes run lifecycle (bind at
 start, `notes[]` on note, `drift` on brief/scope/title edit, removal at run
 end); hooks update only `last_seen`, `model`, `cost`, `client`, `touched` of
@@ -244,12 +244,34 @@ runs matching (worktree OR session). Hooks never create or remove runs and
 never touch scope, title, branch, base, drift or notes.
 
 `runs.jsonl` v1: one JSON object per line per ended run, appended by the
-workflow tool when it removes the live run: `{"v":1, run, chunk, session?,
+workflow tool when it removes the live run: `{"v":1, run, chunk, plan?, session?,
 started, ended, pr?, branch?, base, after_handoff, done, client?, model?,
 cost?}`. `after_handoff` (the chunk was after a chunk with an agent hand-off
 written before this run started) and `done` (an agent done/review event fell
 inside the run's span) are computed by the writer from its own state at write
-time. History lines are never rewritten.
+time. History lines are never rewritten. `plan` (the chunk's plan name) lets a
+note keyed `plan:<name>:handoff|chunk-<n>` retire when its chunk's run ended
+done; a note's `at` (RFC 3339) gives the session-start `last note` its age —
+both are additions to v1 (decision 01M913C2): a reader that sees them absent
+says less, never errs.
+
+`chunks.json` v1 (decision 01M913C2): the chunk index, written whole by the
+workflow tool on every chunk change, beside `work.json`: `{"v":1,
+"chunks":[{uid, label?, seq, plan, app?, plan_title, plan_state, title,
+brief? (unfinished chunks only), state, wait_on?, wait_until?, after[],
+pair[], issues[], scope[]}], "updated"}`. fael reads it for `claim next`
+(an issue linked to an unfinished chunk is not offered), `close` (a chunk
+still linking the closed issue), `find`/`refs` (a chunk uid is no missing
+row; `find <uid>` prints its brief), `kickoff PLAN-x.md` (the held chunk, else
+the plan's first ready one — open or a due data wait, every `after` done or
+dropped, plan not parked) and the edit-time overlap line (declared scopes,
+pairs). Absent = none of these lines.
+
+A run with no worktree (a `--no-worktree` start) is stamped by session from
+any cwd: the workflow tool leaves `<state>/held/<session>` holding one path
+inside the run's work dir (the dir itself, or any file in it); fael reads only
+that path, stamps `work.json` in its directory, and removes the marker once no
+live run matches.
 
 ## Rows from another clone
 

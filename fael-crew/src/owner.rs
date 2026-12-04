@@ -403,7 +403,7 @@ impl Store {
             .map_err(err)?;
         }
         tx.commit().map_err(err)?;
-        self.sync_ends(now);
+        self.sync_run_end(now, run, cost.is_some());
         Ok(n)
     }
 }

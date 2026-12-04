@@ -1,4 +1,4 @@
-//! Crew-owned work verbs + rules (vendored from fael-core work/pure for crate-cut).
+//! Crew-owned work verbs + rules (fael-core kept none of them after seam-switch).
 
 use std::path::{Path, PathBuf};
 

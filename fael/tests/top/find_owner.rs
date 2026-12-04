@@ -104,12 +104,23 @@ fn words_as_separate_args_are_one_text_query() {
     );
 }
 
+/// One `chunks.json` entry, as crew writes the index (fael reads, never crew.db).
+pub(crate) fn index_chunk(d: &std::path::Path, uid: &str, title: &str, brief: &str) {
+    let cf = serde_json::json!({"v": 1, "chunks": [{"uid": uid, "seq": 1, "plan": "p",
+        "plan_title": "P", "title": title, "brief": brief, "state": "open"}]});
+    let dir = d.join(".git/fael");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("chunks.json"), cf.to_string()).unwrap();
+}
+
 #[test]
 fn a_chunk_uid_shows_the_chunk() {
     let d = repo();
     let (ok, uid, err) = fael(&d, &["chunk", "add", "Post", "--brief", "Write it"]);
     assert!(ok, "{err}");
     let uid = uid.trim();
+    // the index a workflow tool writes beside work.json (decision 01M913C2)
+    index_chunk(&d, uid, "Post", "Write it");
     let row = add(&d, "a row beside the chunk");
     // alone, and in a batch beside a row: the brief prints, no reject
     for args in [vec!["find", uid], vec!["find", uid, &row]] {

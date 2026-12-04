@@ -1,20 +1,62 @@
 use super::*;
+use crate::chunks_file::{ChunkEntry, ChunksFile, chunks_path};
+use crate::work_file::{WorkFile, work_path};
 
-fn db(rows: &str) -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("fael-scopes-{}.db", crate::ulid()));
-    let c = rusqlite::Connection::open(&p).unwrap();
-    c.execute_batch(&format!(
-        "CREATE TABLE plan(id INTEGER PRIMARY KEY, name TEXT);
-         CREATE TABLE chunk(id INTEGER PRIMARY KEY, uid TEXT, label TEXT, plan INTEGER,
-           seq INTEGER, scope TEXT, state TEXT);
-         CREATE TABLE run(id INTEGER PRIMARY KEY, chunk INTEGER, worktree TEXT, ended TEXT,
-           session TEXT, branch TEXT, client TEXT, touched TEXT, touch_msg TEXT, started TEXT, last_seen TEXT);
-         CREATE TABLE edge(src INTEGER, dst INTEGER, kind TEXT);
-         INSERT INTO plan VALUES (1, 'p');
-         {rows}"
-    ))
-    .unwrap();
-    p
+fn dir() -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("fael-scopes-{}", crate::ulid()));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn chunk(uid: &str, label: Option<&str>, scope: &[&str], state: &str) -> ChunkEntry {
+    ChunkEntry {
+        uid: uid.into(),
+        label: label.map(String::from),
+        plan: "p".into(),
+        scope: scope.iter().map(|s| s.to_string()).collect(),
+        state: state.into(),
+        ..ChunkEntry::default()
+    }
+}
+
+fn run(chunk: &str, worktree: &str, session: Option<&str>) -> WorkRun {
+    WorkRun {
+        run: format!("R-{chunk}"),
+        chunk: chunk.into(),
+        title: String::new(),
+        scope: vec![],
+        branch: None,
+        base: None,
+        worktree: Some(worktree.into()),
+        session: session.map(String::from),
+        client: None,
+        model: None,
+        cost: None,
+        last_seen: None,
+        touched: vec![],
+        doing: None,
+        started: "2026-10-11T09:00:00Z".into(),
+        drift: None,
+        notes: vec![],
+    }
+}
+
+fn write(d: &Path, mut chunks: Vec<ChunkEntry>, runs: Vec<WorkRun>) {
+    for (i, c) in chunks.iter_mut().enumerate() {
+        c.seq = i as i64 + 1;
+    }
+    let cf = ChunksFile {
+        v: 1,
+        chunks,
+        updated: String::new(),
+    };
+    std::fs::write(chunks_path(d), serde_json::to_vec(&cf).unwrap()).unwrap();
+    let wf = WorkFile {
+        v: 1,
+        runs,
+        updated: String::new(),
+    };
+    std::fs::write(work_path(d), serde_json::to_vec(&wf).unwrap()).unwrap();
 }
 
 fn other(uid: &str, scope: &[&str]) -> Other {
@@ -34,18 +76,21 @@ fn other(uid: &str, scope: &[&str]) -> Other {
 
 #[test]
 fn reads_held_scope_and_other_unfinished_scopes() {
-    let p = db(
-        "INSERT INTO chunk VALUES (1,'U1','a',1,1,'src/a/','running'),
-          (2,'U2','b',1,2,'src/b/\nshared/x','ready'),
-          (3,'U3','c',1,3,'src/c/','done'),
-          (4,'U4',NULL,1,4,'src/d/','ready'),
-          (5,'U5','e',1,5,'src/e/','review');
-         INSERT INTO run VALUES
-           (10,1,'/wt',NULL,'S',NULL,NULL,NULL,NULL,'2026-10-11T09:00:00Z',NULL),
-           (30,3,'/wt','2026-01-01',NULL,NULL,NULL,NULL,NULL,'2026-10-11T08:00:00Z',NULL);
-         INSERT INTO edge VALUES (1,5,'pair');",
+    let d = dir();
+    let mut u1 = chunk("U1", Some("a"), &["src/a/"], "running");
+    u1.pair = vec!["U5".into()];
+    write(
+        &d,
+        vec![
+            u1,
+            chunk("U2", Some("b"), &["src/b/", "shared/x"], "ready"),
+            chunk("U3", Some("c"), &["src/c/"], "done"),
+            chunk("U4", None, &["src/d/"], "ready"),
+            chunk("U5", Some("e"), &["src/e/"], "review"),
+        ],
+        vec![run("U1", "/wt", Some("S"))],
     );
-    let s = scopes(&p, "/wt", "", &["shared/".into()]).unwrap();
+    let s = scopes(&d, "/wt", "", &["shared/".into()]).unwrap();
     assert_eq!((s.uid.as_str(), s.declared.len()), ("U1", 2));
     let names: Vec<&str> = s.others.iter().map(|o| o.name.as_str()).collect();
     assert_eq!(
@@ -59,26 +104,37 @@ fn reads_held_scope_and_other_unfinished_scopes() {
         s.others.iter().all(|o| o.touched.is_empty()),
         "none touched"
     );
-    assert!(scopes(&p, "/other", "", &[]).is_none());
-    assert!(scopes(&p, "/other", "T", &[]).is_none(), "another session");
+    assert!(scopes(&d, "/other", "", &[]).is_none());
+    assert!(scopes(&d, "/other", "T", &[]).is_none(), "another session");
     assert_eq!(
-        scopes(&p, "/other", "S", &[]).map(|s| s.uid),
+        scopes(&d, "/other", "S", &[]).map(|s| s.uid),
         Some("U1".into()),
         "same session, other worktree"
     );
-    let _ = std::fs::remove_file(p);
+    let _ = std::fs::remove_dir_all(d);
 }
 
 #[test]
 fn reads_a_live_partner_touch_with_branch_doing_and_since() {
-    let p = db(
-        "INSERT INTO chunk VALUES (1,'U1','a',1,1,'src/a/','running'),
-          (2,'U2','b',1,2,'src/b/','running');
-         INSERT INTO run VALUES
-           (10,1,'/w1',NULL,'S1','mine',NULL,'src/a/x.rs','wiring mine','2026-10-11T09:00:00Z',NULL),
-           (20,2,'/w2',NULL,'S2','feat-x','claude','src/a/x.rs','wiring auth','2026-10-11T09:05:00Z','2026-10-11T09:06:00Z');",
+    let d = dir();
+    let mut mine = run("U1", "/w1", Some("S1"));
+    mine.touched = vec!["src/a/x.rs".into()];
+    let mut theirs = run("U2", "/w2", Some("S2"));
+    theirs.branch = Some("feat-x".into());
+    theirs.client = Some("claude".into());
+    theirs.doing = Some("wiring auth".into());
+    theirs.touched = vec!["src/a/x.rs".into()];
+    theirs.started = "2026-10-11T09:05:00Z".into();
+    theirs.last_seen = Some("2026-10-11T09:06:00Z".into());
+    write(
+        &d,
+        vec![
+            chunk("U1", Some("a"), &["src/a/"], "running"),
+            chunk("U2", Some("b"), &["src/b/"], "running"),
+        ],
+        vec![mine, theirs],
     );
-    let s = scopes(&p, "/w1", "", &[]).unwrap();
+    let s = scopes(&d, "/w1", "", &[]).unwrap();
     assert_eq!(s.others.len(), 1);
     let o = &s.others[0];
     assert_eq!(o.touched, ["src/a/x.rs"]);
@@ -92,42 +148,36 @@ fn reads_a_live_partner_touch_with_branch_doing_and_since() {
         Some("U2"),
         "touched fires inside my scope"
     );
-    // the shared filter drops a touched path nobody owns
-    let s = scopes(&p, "/w1", "", &["src/a/".into()]).unwrap();
+    let s = scopes(&d, "/w1", "", &["src/a/".into()]).unwrap();
     assert_eq!(s.others[0].touched, Vec::<String>::new());
     assert!(
         s.touched_overlap("src/a/x.rs", &["src/a/".into()])
             .is_none()
     );
-    let _ = std::fs::remove_file(p);
+    let _ = std::fs::remove_dir_all(d);
 }
 
 #[test]
-fn a_db_without_touch_columns_reads_scope_only() {
-    let p = std::env::temp_dir().join(format!("fael-scopes-{}.db", crate::ulid()));
-    let c = rusqlite::Connection::open(&p).unwrap();
-    c.execute_batch(
-        "CREATE TABLE plan(id INTEGER PRIMARY KEY, name TEXT);
-         CREATE TABLE chunk(id INTEGER PRIMARY KEY, uid TEXT, label TEXT, plan INTEGER,
-           seq INTEGER, scope TEXT, state TEXT);
-         CREATE TABLE run(chunk INTEGER, worktree TEXT, ended TEXT, session TEXT);
-         CREATE TABLE edge(src INTEGER, dst INTEGER, kind TEXT);
-         INSERT INTO plan VALUES (1, 'p');
-         INSERT INTO chunk VALUES (1,'U1','a',1,1,'src/a/','running'),
-           (2,'U2','b',1,2,'src/b/','running');
-         INSERT INTO run VALUES (1,'/w1',NULL,'S1'),(2,'/w2',NULL,'S2');",
-    )
-    .unwrap();
-    drop(c);
-    let s = scopes(&p, "/w1", "", &[]).unwrap();
-    assert_eq!(s.others[0].scope, ["src/b/"]);
-    assert!(s.others[0].touched.is_empty(), "no column, no touch");
+fn without_an_index_live_runs_still_overlap_by_their_own_scope() {
+    let d = dir();
+    let mut mine = run("U1", "/w1", None);
+    mine.scope = vec!["src/a/".into()];
+    let mut theirs = run("U2", "/w2", None);
+    theirs.scope = vec!["src/b/".into()];
+    let wf = WorkFile {
+        v: 1,
+        runs: vec![mine, theirs],
+        updated: String::new(),
+    };
+    std::fs::write(work_path(&d), serde_json::to_vec(&wf).unwrap()).unwrap();
+    let s = scopes(&d, "/w1", "", &[]).unwrap();
+    assert_eq!(s.declared, ["src/a/"]);
     assert_eq!(
         s.scope_overlap("src/b/x.rs", &[]).map(|o| o.uid.as_str()),
         Some("U2")
     );
-    assert!(s.touched_overlap("src/b/x.rs", &[]).is_none());
-    let _ = std::fs::remove_file(p);
+    assert!(s.scope_overlap("src/a/x.rs", &[]).is_none(), "in scope");
+    let _ = std::fs::remove_dir_all(d);
 }
 
 #[test]

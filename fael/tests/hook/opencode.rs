@@ -3,7 +3,7 @@
 //! Native sessions (`Session.Info.id`) join to runs from 0.115.0 — old
 //! RFC 3339 wire in `session` still reads, never stored.
 
-use super::{fael, flagged, repo, state};
+use super::{fael, flagged, repo, state, workctx};
 
 const S: &str = "2025-12-01T00:00:00Z";
 /// A child session's own start (its own seen list), as the idle reader sends.
@@ -317,22 +317,8 @@ fn opencode_child_stop_with_agent_stashes_for_its_session() {
 fn opencode_native_session_updates_run_and_still_fires_fix() {
     let d = repo();
     with_row(&d);
-    let wt = d.canonicalize().unwrap_or_else(|_| d.clone());
-    let db = d.join(".git/fael/crew.db");
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    let c = rusqlite::Connection::open(&db).unwrap();
-    c.execute_batch(
-        "CREATE TABLE run(id INTEGER PRIMARY KEY, worktree TEXT, session TEXT,
-          ended TEXT, last_seen TEXT, model TEXT, cost REAL, client TEXT);",
-    )
-    .unwrap();
-    c.execute(
-        "INSERT INTO run(worktree, session, ended, model, cost, client)
-         VALUES (?1, ?2, NULL, NULL, NULL, NULL)",
-        rusqlite::params![wt.to_string_lossy(), "ses_opencode_123"],
-    )
-    .unwrap();
-    drop(c);
+    let run = workctx::run(&d, "U1", Some("ses_opencode_123"), serde_json::json!({}));
+    workctx::write_runs(&d, vec![run]);
     // model + cost land on the session-bound run
     let body = serde_json::json!({"cwd": d, "client": "opencode",
         "session": "ses_opencode_123", "session_start": "2026-01-02T00:00:00Z",
@@ -341,17 +327,17 @@ fn opencode_native_session_updates_run_and_still_fires_fix() {
     .to_string();
     let (ok, out, err) = fael(&d, &["hook", "stop"], &body);
     assert!(ok, "{err} {out}");
-    let c = rusqlite::Connection::open(&db).unwrap();
-    let (model, cost, client, seen): (Option<String>, Option<f64>, Option<String>, Option<String>) =
-        c.query_row("SELECT model, cost, client, last_seen FROM run", [], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-        })
-        .unwrap();
-    assert_eq!(model.as_deref(), Some("opencode-go/m"), "{model:?}");
+    let r = &workctx::runs(&d)[0];
+    let (model, cost, client, seen) = (
+        r["model"].as_str(),
+        r["cost"].as_f64(),
+        r["client"].as_str(),
+        r["last_seen"].as_str(),
+    );
+    assert_eq!(model, Some("opencode-go/m"), "{model:?}");
     assert_eq!(cost, Some(0.5));
-    assert_eq!(client.as_deref(), Some("opencode"));
+    assert_eq!(client, Some("opencode"));
     assert!(seen.is_some(), "liveness still stamped");
-    drop(c);
     // the fix line still fires for a native session id
     let bug = "I found a bug in login";
     let body = serde_json::json!({"cwd": d, "client": "opencode",

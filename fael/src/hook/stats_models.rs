@@ -7,7 +7,7 @@ use crate::core;
 /// `models: N runs · reported a · hint only b · none c` plus one line per
 /// `client/model` group (hint-model rows excluded — they count under
 /// `hint only`, never under a model) — nothing at all when the clone has
-/// no crew.db runs. The unknown-model share is `(b + c) / N`: hints count
+/// no runs in `runs.jsonl`/`work.json`. The unknown-model share is `(b + c) / N`: hints count
 /// as unknown.
 pub(super) fn models_lines(m: &core::stats::Models) -> Vec<String> {
     if m.total == 0 {

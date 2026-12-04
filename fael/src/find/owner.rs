@@ -1,24 +1,23 @@
-//! Where a missing id lives (issue 01M4XKM4): a chunk in this repo's crew.db, or a row or
+//! Where a missing id lives (issue 01M4XKM4): a chunk in this repo's `chunks.json`, or a row or
 //! chunk in another repo on this machine — the registry and every repo usage names.
 //! Read only on the reject path: an agent that was told "no row" hunted repo by repo.
 //!
-//! Thin over `fael-core::work::elsewhere` — the scan itself lives there so
-//! `fael` and `fael-crew` cannot drift; this file keeps only the message
-//! wording and the chunk-here brief.
+//! Thin over `fael-core::repos` — the scan itself lives there; this file
+//! keeps only the message wording and the chunk-here brief.
 
 use crate::{Repo, core};
 use std::path::PathBuf;
 
-pub(crate) use core::work::Elsewhere;
+pub(crate) use core::repos::Elsewhere;
 
 /// The unique owner of `tok` outside `r`, if there is exactly one.
 pub(crate) fn row_elsewhere(r: &Repo, tok: &str) -> Option<Elsewhere> {
-    core::work::row_elsewhere(r, tok)
+    core::repos::row_elsewhere(r, tok)
 }
 
 /// The repo root holding `tok` as a chunk, if exactly one does.
 pub(crate) fn chunk_elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
-    core::work::chunk_elsewhere(r, tok)
+    core::repos::chunk_elsewhere(r, tok)
 }
 
 /// The line naming `tok`'s owner, if it is anything but missing everywhere.
@@ -47,19 +46,17 @@ pub(crate) fn owner(r: &Repo, tok: &str) -> Option<String> {
 }
 
 fn is_chunk(r: &Repo, tok: &str) -> bool {
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
-    core::work::is_chunk(&db, tok)
+    core::chunks_file::is_chunk(r.work_dir(), tok)
 }
 
 /// A chunk uid of this repo passed to find: its brief, as MCP `chunk show` prints it. The
 /// "is a chunk here" hint alone still cost agents a round (opencode, 2026-10-17).
 pub(crate) fn chunk_here(r: &Repo, tok: &str) -> Option<String> {
-    let db = core::work::db_for(r.journal.as_deref(), &r.fael);
-    core::work::chunk_brief(&db, tok).map(|b| brief(&b))
+    core::chunks_file::brief(r.work_dir(), tok).map(|b| brief(&b))
 }
 
 /// The chunk-show text: title, uid, plan, brief.
-pub(crate) fn brief(b: &core::work::Brief) -> String {
+pub(crate) fn brief(b: &core::chunks_file::Brief) -> String {
     format!(
         "# {} ({})\nplan {} — {}\n\n{}\n",
         b.title, b.uid, b.plan, b.plan_title, b.brief

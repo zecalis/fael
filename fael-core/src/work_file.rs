@@ -1,6 +1,7 @@
-//! Fael-owned work context (§5a): `work.json` v1 beside `crew.db` (+ the
-//! `runs.jsonl` v1 history shape). Crew writes the run lifecycle; hooks touch
-//! only telemetry. Fail-open throughout.
+//! Fael-owned work context (§5a): the `work.json` v1 shape and the hook
+//! telemetry writes (`work_read` holds the readers and the `runs.jsonl` v1
+//! history shape). Crew writes the run lifecycle; hooks touch only
+//! telemetry. Fail-open throughout.
 
 use crate::log::tmp_rename;
 use std::path::{Path, PathBuf};
@@ -64,6 +65,9 @@ pub struct WorkNote {
     pub session: Option<String>,
     #[serde(default)]
     pub worktree: Option<String>,
+    /// When the note was written (contract addition, decision 01M913C2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -78,37 +82,6 @@ pub struct WorkFile {
 
 fn one() -> u8 {
     1
-}
-
-/// One ended-run history line (§5b), appended by crew at run end.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct HistoryRun {
-    #[serde(default = "one")]
-    pub v: u8,
-    pub run: String,
-    pub chunk: String,
-    #[serde(default)]
-    pub session: Option<String>,
-    #[serde(default)]
-    pub started: String,
-    #[serde(default)]
-    pub ended: String,
-    #[serde(default)]
-    pub pr: Option<i64>,
-    #[serde(default)]
-    pub branch: Option<String>,
-    #[serde(default)]
-    pub base: Option<String>,
-    #[serde(default)]
-    pub after_handoff: bool,
-    #[serde(default)]
-    pub done: bool,
-    #[serde(default)]
-    pub client: Option<String>,
-    #[serde(default)]
-    pub model: Option<String>,
-    #[serde(default)]
-    pub cost: Option<f64>,
 }
 
 fn empty() -> WorkFile {
@@ -127,10 +100,7 @@ pub fn read(dir: &Path) -> WorkFile {
     serde_json::from_str(&text).unwrap_or_else(|_| empty())
 }
 
-fn matches(run: &WorkRun, worktree: &str, session: &str) -> bool {
-    run.worktree.as_deref() == Some(worktree)
-        || (!session.is_empty() && run.session.as_deref() == Some(session))
-}
+use crate::work_read::stamps as matches;
 
 /// Read → merge → tmp + rename under `work.json.lock`. `f` reports whether it
 /// changed anything (else no rewrite). Any IO error = false, never a block.
@@ -159,7 +129,7 @@ fn locked_merge(dir: &Path, f: impl FnOnce(&mut WorkFile) -> bool) -> bool {
     tmp_rename(&work_path(dir), &bytes).is_ok()
 }
 
-// Mirrors `mark_seen`: an RFC3339 session never binds, only `last_seen` moves.
+// The Stop/session-start stamp: an RFC3339 session never binds, only `last_seen` moves.
 pub fn stamp_seen(dir: &Path, worktree: &str, session: &str, now: &str) -> usize {
     if session.is_empty() {
         return 0;
@@ -184,7 +154,7 @@ pub fn stamp_seen(dir: &Path, worktree: &str, session: &str, now: &str) -> usize
     n
 }
 
-// Mirrors `mark_model`: NULL fills only, a start-time hint always wins.
+// The transcript model: NULL fills only, a start-time hint always wins.
 pub fn stamp_model(dir: &Path, worktree: &str, session: &str, model: &str) -> usize {
     if session.is_empty() || model.is_empty() {
         return 0;
@@ -205,7 +175,7 @@ pub fn stamp_model(dir: &Path, worktree: &str, session: &str, model: &str) -> us
     n
 }
 
-// Mirrors `mark_report`: model overwrites (actual wins), client fills NULL only,
+// The client's report: model overwrites (actual wins), client fills NULL only,
 // cost is last-writer-wins; bad tallies dropped; the session column is untouched.
 pub fn stamp_report(
     dir: &Path,
@@ -247,9 +217,9 @@ pub fn stamp_report(
     n
 }
 
-// Mirrors `mark_touched`: `docs/` + shared skipped, deduped, newest last.
-// `shared` is the repo's `.fael/shared` prefixes (read by the caller, so this
-// core module gains no new `work::` call); `worktree` is the root string runs hold.
+// The edit's touch: `docs/` + shared skipped, deduped, newest last.
+// `shared` is the repo's `.fael/shared` prefixes (`repos::shared`, read by the
+// caller); `worktree` is the root string runs hold.
 pub fn stamp_touched(
     dir: &Path,
     worktree: &str,

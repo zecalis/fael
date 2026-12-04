@@ -2,27 +2,19 @@
 //! two sessions in a fixture usage log — one handed a row and inside a crew
 //! run, one handed nothing and outside — read back per session and split.
 
-use super::{fael_at, json, repo};
+use super::{fael_at, json, repo, workctx};
 
 fn setup() -> (std::path::PathBuf, std::path::PathBuf) {
     let d = repo();
     let state = d.join("state");
     std::fs::create_dir_all(&state).unwrap();
-    let db = d.join(".git/fael/crew.db");
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    rusqlite::Connection::open(&db)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE chunk(id INTEGER PRIMARY KEY, uid TEXT);
-             CREATE TABLE edge(src INTEGER, dst INTEGER, kind TEXT);
-             CREATE TABLE run(id INTEGER PRIMARY KEY, chunk INTEGER, session TEXT,
-               started TEXT, ended TEXT, pr INTEGER, branch TEXT);
-             CREATE TABLE event(id INTEGER PRIMARY KEY, chunk_uid TEXT, at TEXT,
-               by TEXT, to_state TEXT, text TEXT);
-             INSERT INTO chunk VALUES (1,'A');
-             INSERT INTO run VALUES (1,1,'/p/sess-a1.jsonl','2026-10-02T00:00:00Z','2026-10-02T02:00:00Z',NULL,NULL);",
-        )
-        .unwrap();
+    workctx::write_history(
+        &d,
+        vec![
+            serde_json::json!({"v":1,"run":"R1","chunk":"A","session":"/p/sess-a1.jsonl",
+            "started":"2026-10-02T00:00:00Z","ended":"2026-10-02T02:00:00Z"}),
+        ],
+    );
     let line = |ts: &str, s: &str, rest: &str| {
         format!(
             r#"{{"ts":"{ts}","repo":{},"client":"claude","session":"{s}",{rest}}}"#,

@@ -182,19 +182,19 @@ pub(crate) const LAST_NOTE_CHARS: usize = 160;
 
 /// The live chunk run this worktree holds (`fael chunk start` here, maybe in
 /// another session): its uid and the line that points at its brief, plus the
-/// run's last checkpoint note since it started. No crew.db, no run = `None`.
+/// run's last checkpoint note since it started. No work.json, no run = `None`.
 fn chunk_line(repo: &crate::Repo, session: &str) -> Option<(String, String)> {
-    let db = crate::core::work::db_for(repo.journal.as_deref(), &repo.fael);
+    let dir = repo.work_dir();
     let worktree = repo.root.to_string_lossy().to_string();
-    let (uid, title, _) = crate::core::work::held(&db, &worktree, session)
+    let held = crate::core::work_read::held(dir, &worktree, session)
         .into_iter()
         .next()?;
+    let (uid, title) = (held.chunk, held.title);
     let mut text = format!(
         "fael: this worktree runs chunk {uid} \"{title}\" — its brief and hand-offs: fael chunk show {uid}\n"
     );
-    if let Some((note_uid, Some((_, note, at, client, writer)))) =
-        crate::core::work::last_note(&db, &worktree, session)
-    {
+    if let Some((note_uid, Some(n))) = crate::core::work_read::last_note(dir, &worktree, session) {
+        let (note, client, writer) = (n.text, n.client, n.session);
         // the reader's own checkpoint stays silent here, like the inbox: a new
         // session of another client reads where work stopped, a resume does
         // not echo itself.
@@ -205,7 +205,12 @@ fn chunk_line(repo: &crate::Repo, session: &str) -> Option<(String, String)> {
             let short: String = single.chars().take(LAST_NOTE_CHARS).collect();
             let short = short.trim();
             if !short.is_empty() {
-                text.push_str(&format!("last note ({who}, {}): {short}\n", note_age(&at)));
+                // the age rides only when the writer recorded `at`
+                let when = n.at.as_deref().map(|a| format!(", {}", note_age(a)));
+                text.push_str(&format!(
+                    "last note ({who}{}): {short}\n",
+                    when.unwrap_or_default()
+                ));
             }
         }
     }
@@ -264,8 +269,8 @@ fn warnings(repo: &crate::Repo, adopted: bool) -> Vec<String> {
     // off until then. Writes it now instead of asking the user to; only a pass
     // that fails (or leaves changes behind) falls back to the old warning.
     // a scratch repo under the temp dir never writes the real HOME's wiring (01M4NB34)
-    let scratch = crate::core::work::in_tmp(&repo.root)
-        && !crate::home().is_some_and(|h| crate::core::work::in_tmp(&h));
+    let scratch = crate::core::repos::in_tmp(&repo.root)
+        && !crate::home().is_some_and(|h| crate::core::repos::in_tmp(&h));
     if !scratch && crate::install::pending() > 0 {
         let wrote = crate::install::apply_pending();
         let behind = crate::install::pending();

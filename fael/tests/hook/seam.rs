@@ -1,5 +1,5 @@
-//! The read seam: hooks stay silent with no crew.db — no chunk line, no
-//! error, and no db created. Core works with no crew installed.
+//! No work-context files: hooks stay silent — no chunk line, no error, and
+//! no crew.db created. Core works with no crew installed.
 
 use super::{fael, json};
 use std::path::Path;

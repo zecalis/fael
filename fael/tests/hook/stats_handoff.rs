@@ -1,6 +1,6 @@
-//! `fael stats` prints the after-handoff line from crew runs and usage lines.
+//! `fael stats` prints the after-handoff line from the run history (`runs.jsonl`) and usage lines.
 
-use super::{fael_at, fael_env, json, repo};
+use super::{fael_at, fael_env, json, repo, workctx};
 
 #[test]
 fn handoff_row_counts_once_under_writer_to_receiver_pair() {
@@ -59,30 +59,23 @@ fn handoff_row_counts_once_under_writer_to_receiver_pair() {
 }
 
 #[test]
-fn stats_prints_the_after_handoff_line_from_crew_runs_and_usage() {
+fn stats_prints_the_after_handoff_line_from_run_history_and_usage() {
     // two closed runs: B started after A's hand-off (with), C has no `after` (without)
     let d = repo();
     let state = d.join("state");
     std::fs::create_dir_all(&state).unwrap();
-    let db = d.join(".git/fael/crew.db");
-    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
-    rusqlite::Connection::open(&db)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE chunk(id INTEGER PRIMARY KEY, uid TEXT);
-             CREATE TABLE edge(src INTEGER, dst INTEGER, kind TEXT);
-             CREATE TABLE run(id INTEGER PRIMARY KEY, chunk INTEGER, session TEXT,
-               started TEXT, ended TEXT, pr INTEGER, branch TEXT);
-             CREATE TABLE event(id INTEGER PRIMARY KEY, chunk_uid TEXT, at TEXT,
-               by TEXT, to_state TEXT, text TEXT);
-             INSERT INTO chunk VALUES (1,'A'),(2,'B'),(3,'C');
-             INSERT INTO edge VALUES (2,1,'after');
-             INSERT INTO event VALUES (1,'A','2026-10-01T00:00:00Z','agent','done','word');
-             INSERT INTO event VALUES (2,'B','2026-10-02T01:00:00Z','agent','done','ok');
-             INSERT INTO run VALUES (1,2,'/p/sb.jsonl','2026-10-02T00:00:00Z','2026-10-02T02:00:00Z',NULL,NULL);
-             INSERT INTO run VALUES (2,3,'sc','2026-10-02T00:00:00Z','2026-10-02T02:00:00Z',NULL,NULL);",
-        )
-        .unwrap();
+    // crew writes after_handoff/done into the history line at run end (§5b)
+    workctx::write_history(
+        &d,
+        vec![
+            serde_json::json!({"v":1,"run":"R1","chunk":"B","session":"/p/sb.jsonl",
+                "started":"2026-10-02T00:00:00Z","ended":"2026-10-02T02:00:00Z",
+                "after_handoff":true,"done":true}),
+            serde_json::json!({"v":1,"run":"R2","chunk":"C","session":"sc",
+                "started":"2026-10-02T00:00:00Z","ended":"2026-10-02T02:00:00Z",
+                "after_handoff":false,"done":false}),
+        ],
+    );
     let line = |ts: &str, s: &str, rest: &str| {
         format!(
             r#"{{"ts":"{ts}","repo":{},"client":"claude","session":"{s}",{rest}}}"#,

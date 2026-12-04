@@ -9,16 +9,9 @@ homepage = "https://github.com/zecalis/fael"
 description = "fael CLI — the repo's work ledger, handed to each agent at the file or chunk it works on"
 
 [dependencies]
-fael-core = { path = "../fael-core", default-features = false }
+fael-core = { path = "../fael-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-
-[features]
-default = ["bundled-sqlite"]
-bundled-sqlite = ["fael-core/bundled-sqlite"]
-
-[dev-dependencies]
-rusqlite = "0.43"
 
 [lints]
 workspace = true

@@ -7,7 +7,7 @@
 //! with the ready `fael chunk note`. The owner label names who (`plan/label`),
 //! with its client and `live` vs `stalled Nm`. An unowned file outside
 //! scope says nothing (a plain git merge); `chunk done` still lists it.
-//! Inform only: no edit is blocked. One read-only SQLite read, no git spawn;
+//! Inform only: no edit is blocked. Two small file reads, no git spawn;
 //! `docs/` and `.fael/shared` paths are nobody's, as in `Store::outside`.
 //!
 //! Scope-only by design (issue 01M6Z008): the real worktree diff is the early
@@ -16,23 +16,22 @@
 
 use super::protocol::Ctx;
 use super::say::{Kind, Line};
-use crate::core::work;
+use crate::core::work_scopes;
 use std::path::Path;
 
 /// One `Overlap` line per file of the edited files that fit the rule, at most
-/// 3 per owner (Threshold trial). Empty with no crew.db, no live run, no
+/// 3 per owner (Threshold trial). Empty with no work.json, no live run, no
 /// declared scope or no overlapping chunk.
 pub(crate) fn lines(c: &Ctx, files: &[String]) -> Vec<Line> {
-    let db = work::db_for(c.repo.journal.as_deref(), &c.repo.fael);
-    at(&db, &c.repo.root, &c.session, files)
+    at(c.repo.work_dir(), &c.repo.root, &c.session, files)
 }
 
-fn at(db: &Path, root: &Path, session: &str, files: &[String]) -> Vec<Line> {
-    if files.is_empty() || !db.exists() {
+fn at(dir: &Path, root: &Path, session: &str, files: &[String]) -> Vec<Line> {
+    if files.is_empty() {
         return vec![];
     }
-    let shared = work::shared(root).unwrap_or_default();
-    match work::scopes(db, &root.to_string_lossy(), session, &shared) {
+    let shared = crate::core::repos::shared(root).unwrap_or_default();
+    match work_scopes::scopes(dir, &root.to_string_lossy(), session, &shared) {
         Some(s) => about(&s, &shared, files),
         None => vec![],
     }
@@ -43,7 +42,7 @@ fn at(db: &Path, root: &Path, session: &str, files: &[String]) -> Vec<Line> {
 /// the chunk never ran (no `started`/`last_seen`): declared-scope overlap of
 /// a chunk that never ran stays as it was. A stalled run still shows (its
 /// files are still changed), labelled.
-fn live_label(o: &work::Other) -> String {
+fn live_label(o: &work_scopes::Other) -> String {
     let Some(at) = o.last_seen.as_deref().or(o.since.as_deref()) else {
         return String::new();
     };
@@ -59,7 +58,7 @@ fn live_label(o: &work::Other) -> String {
     format!("stalled {mins}m")
 }
 
-fn about(s: &work::Scopes, shared: &[String], files: &[String]) -> Vec<Line> {
+fn about(s: &work_scopes::Scopes, shared: &[String], files: &[String]) -> Vec<Line> {
     // Threshold trial: at most 3 lines per owner per push — a big edit still
     // whispers instead of flooding.
     const PER_OWNER_CAP: usize = 3;
@@ -92,7 +91,7 @@ fn about(s: &work::Scopes, shared: &[String], files: &[String]) -> Vec<Line> {
 /// fael chunk note <uid> "…" · yours? fael chunk status`. At most 60 est
 /// tokens; `chunk status` already prints the scope retype, so the line
 /// stays short.
-fn short_text(o: &work::Other, file: &str) -> String {
+fn short_text(o: &work_scopes::Other, file: &str) -> String {
     let client = o.client.as_deref().unwrap_or("agent");
     let live = live_label(o);
     let live = if live.is_empty() {
@@ -114,11 +113,11 @@ mod tests {
     use crate::hook::say_card::At;
     use crate::hook::state::lock_seen;
 
-    fn scopes() -> work::Scopes {
-        work::Scopes {
+    fn scopes() -> work_scopes::Scopes {
+        work_scopes::Scopes {
             uid: "U1".into(),
             declared: vec!["src/a/".into()],
-            others: vec![work::Other {
+            others: vec![work_scopes::Other {
                 uid: "U2".into(),
                 name: "p/b".into(),
                 state: "running".into(),
@@ -141,11 +140,11 @@ mod tests {
         crate::core::rfc3339(crate::core::now_ms().saturating_sub(31 * 60 * 1000))
     }
 
-    fn touched_scopes() -> work::Scopes {
-        work::Scopes {
+    fn touched_scopes() -> work_scopes::Scopes {
+        work_scopes::Scopes {
             uid: "U1".into(),
             declared: vec!["src/a/".into()],
-            others: vec![work::Other {
+            others: vec![work_scopes::Other {
                 uid: "U2".into(),
                 name: "p/b".into(),
                 state: "running".into(),
@@ -196,9 +195,9 @@ mod tests {
     }
 
     #[test]
-    fn no_crew_db_is_silent() {
+    fn no_work_file_is_silent() {
         let none = std::env::temp_dir().join(format!("fael-overlap-{}", crate::core::ulid()));
-        assert!(at(&none.join("crew.db"), &none, "", &["src/b/x.rs".into()]).is_empty());
+        assert!(at(&none, &none, "", &["src/b/x.rs".into()]).is_empty());
     }
 
     #[test]
@@ -276,7 +275,7 @@ mod tests {
     fn no_partner_touched_is_silent_and_a_second_touched_edit_is_too() {
         assert!(about(&scopes(), &[], &["src/a/x.rs".into()]).is_empty());
         let seen = crate::hook::say_contract::seen("s.seen");
-        let say = |s: &work::Scopes, f: &str| {
+        let say = |s: &work_scopes::Scopes, f: &str| {
             let mut out = Outbox::open(At::Edit, lock_seen(&seen));
             about(s, &[], &[f.into()])
                 .into_iter()
