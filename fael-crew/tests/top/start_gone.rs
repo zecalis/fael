@@ -54,7 +54,9 @@ fn a_start_on_a_gone_branch_cuts_its_own_branch_and_starts() {
     std::fs::write(d.join("a.txt"), "base").unwrap();
     git(&d, &["add", "a.txt"]);
     git(&d, &["commit", "-qm", "init"]);
-    git(&d, &["remote", "add", "origin", &origin.to_string_lossy()]);
+    // git on Windows rejects the `\\?\` verbatim prefix `canonicalize` adds.
+    let origin_arg = origin.to_string_lossy().replacen(r"\\?\", "", 1);
+    git(&d, &["remote", "add", "origin", &origin_arg]);
     git(&d, &["push", "-q", "-u", "origin", "main"]);
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
     git(
