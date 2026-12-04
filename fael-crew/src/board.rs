@@ -219,7 +219,7 @@ pub struct Handoff {
 /// client-reported attribution t2+t3 write, and where the money went.
 /// Old rows stay NULL (never backfilled); every cost number rides with its
 /// unknown-% so a reader never mistakes a partial sum for a total.
-/// A size hint (`fael_core::stats::is_hint`) is not a reported model:
+/// A size hint (`crate::state::is_hint`) is not a reported model:
 /// `with_client_model` needs client AND a non-hint model, `hint_only` counts
 /// every hint-model row under `hint only` instead of under a `client/model`
 /// group, and `none` is the remainder — so the board uses the same
@@ -775,7 +775,7 @@ fn is_opencode(client: &Option<String>, model: &Option<String>) -> bool {
 /// oldest first. Agent-started = a worktree is recorded (every `chunk
 /// start` binds one; board-launched launcher rows may lack it).
 fn summarize(rows: &[ModelRowIn]) -> Models {
-    let is_hint = fael_core::stats::is_hint;
+    let is_hint = crate::state::is_hint;
     let total = rows.len();
     let with_client_model = rows
         .iter()

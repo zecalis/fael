@@ -101,7 +101,7 @@ dependencies = [
 name = "fael-crew"
 version = "0.123.3"
 dependencies = [
- "fael-core",
+ "getrandom",
  "rusqlite",
  "serde",
  "serde_json",

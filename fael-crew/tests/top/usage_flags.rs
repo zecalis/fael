@@ -67,7 +67,7 @@ const HIDDEN: &[(&str, &str)] = &[
 /// The invocation lines of `fael chunk <verb> --help`, without the example line.
 fn usage(verb: &str) -> String {
     let argv = ["chunk".into(), verb.to_string(), "--help".into()];
-    let text = fael_core::help::for_argv(&argv);
+    let text = fael_crew::help::for_argv(&argv);
     text.split("\neg:").next().unwrap_or_default().to_string()
 }
 
