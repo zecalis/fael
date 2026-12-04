@@ -210,6 +210,28 @@ No `v` bump, the same degrade as restore: readers at or after the carrier rule s
 
 Derived, never written. A reader that checks files may call an open decision or note *dormant* when its `fh` map is non-empty and every stamped file exists and hashes differently now; a bare bump (new `fh`) revives it. Missing, unreadable or unstamped files mean unknown, so the row stays live. Readers without disk access ignore this.
 
+## Machine JSON (frozen ledger/1, contract 5d)
+
+`fael find --json` prints one JSON object per line: the row object above plus
+two derived fields, computed by the same rule the lists use — never recomputed
+by the reader. `fh` and `sha` are transport metadata: readers must ignore them.
+
+```json
+{"v":1,"id":"01J8ZQ3K4M7N2P5R8T1V4X6Y9A","ts":"2026-09-25T10:00:00.123Z","by":"delamind-3f9a","kind":"decision","text":"…","files":["src/a.rs"],"key":"auth:session","state":"closed","closed_why":"stale cache → invalidate on mtime (a1b2c3d)"}
+```
+
+| field | rule |
+|---|---|
+| `state` | `open` · `closed` · `dormant` · `superseded`, in the list's precedence: a superseded row reads `superseded` even when also closed, a retired note reads `dormant` (retired is crew-local chunk state, never a ledger state) |
+| `closed_why` | the `closed: <text> (<sha>)` note `--full` shows, or `null` when the row is not closed |
+
+Two more envelopes crew reads instead of parsing prose: `fael held start|done --json`
+prints exactly `{v:1, text, warnings[], gate:{refused, unclosed[]}}` — the human
+text, the unlinked-issue warn lines beside it, and the done-gate verdict a caller
+branches on (a refusal keeps exit 1, with empty `text` and `warnings` — the
+verdict lives in `gate`); `fael version --json` (hidden, never in
+default help) prints `{fael, contracts:{work:1, runs:1, ledger:1, held:1}}`.
+
 ## Versioning
 
 `v` is per row, not per repo — one log holds rows of every version, written by old and new CLIs side by side.

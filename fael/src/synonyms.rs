@@ -98,7 +98,11 @@ fn listed(cmds: &str, cmd: &str) -> bool {
 pub(crate) fn rewrite(mut argv: Vec<String>) -> Vec<String> {
     match argv.first().map(String::as_str) {
         None => return argv,
-        Some("version") if argv.len() == 1 => return vec!["--version".into()],
+        // `version` is `--version`, flags ride along (`version --json`)
+        Some("version") => {
+            argv[0] = "--version".into();
+            return argv;
+        }
         Some(k) if KINDS.contains(&k) => argv.insert(0, "add".into()),
         Some(k) if kind(k) != k => {
             argv[0] = kind(k).into();

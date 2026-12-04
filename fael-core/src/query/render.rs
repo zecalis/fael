@@ -1,3 +1,4 @@
+use super::row_json::close_notes;
 use super::{closed, followers, reverted, successors, superseded};
 use crate::{Log, Row};
 use std::collections::{HashMap, HashSet};
@@ -149,33 +150,6 @@ pub fn render_full(log: &Log, rows: &[&Row], budget: usize) -> String {
 /// Paged `render_full` — same cut line as `render_page`.
 pub fn render_full_page(log: &Log, rows: &[&Row], budget: usize, cut: Cut) -> String {
     render_inner(log, rows, budget, true, Some(cut))
-}
-
-/// Why each closed row was closed — the close text, plus the commit the closer
-/// stamped — for the full view: a list says `(closed)`, the body says why. A
-/// compacted row carries its close as `closed.text` (the stamp is not folded).
-fn close_notes(log: &Log) -> HashMap<&str, String> {
-    let mut notes = HashMap::new();
-    for c in &log.closes {
-        let Some(id) = c.reference.as_deref() else {
-            continue;
-        };
-        let sha = c.extra.get("sha").and_then(|v| v.as_str());
-        let text = c.text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let note = sha.map_or(text.clone(), |s| {
-            format!("{text} ({})", &s[..s.len().min(7)])
-        });
-        notes.entry(id).or_insert(note);
-    }
-    for r in &log.rows {
-        let folded = r.extra.get("closed").and_then(|c| c.get("text"));
-        if let Some(t) = folded.and_then(|t| t.as_str()) {
-            notes
-                .entry(r.id.as_str())
-                .or_insert_with(|| t.split_whitespace().collect::<Vec<_>>().join(" "));
-        }
-    }
-    notes
 }
 
 fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option<Cut>) -> String {
