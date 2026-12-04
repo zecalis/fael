@@ -62,7 +62,7 @@ fn lane(
 
 /// A repo on `main` with `origin/HEAD` set and `Cargo.lock` shared; returns (repo, state dir).
 fn init() -> (PathBuf, PathBuf) {
-    let tmp = std::env::temp_dir().join(format!("fael-done-scope-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-done-scope-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     // no canonicalize: Windows' `\\?\C:\…` breaks `git worktree add`, and no path is compared

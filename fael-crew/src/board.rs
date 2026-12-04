@@ -88,7 +88,7 @@ pub struct Chunk {
     /// file, prefix = dir covers file); skipped from JSON until o4 serializes
     /// it — the golden pins chunk keys, so the shape stays byte-identical.
     #[serde(skip)]
-    pub overlap_classes: Vec<(String, fael_core::OverlapClass)>,
+    pub overlap_classes: Vec<(String, crate::overlap::OverlapClass)>,
     pub pair: Vec<String>,
     pub stalled: bool,
     pub ended: bool,
@@ -896,7 +896,7 @@ fn handoff_for(
 pub struct Dodge {
     pub uid: String,
     pub title: String,
-    pub class: fael_core::OverlapClass,
+    pub class: crate::overlap::OverlapClass,
     pub files: Vec<String>,
     pub branch: Option<String>,
     pub worktree: Option<String>,
@@ -928,7 +928,7 @@ impl Store {
         }
         let mine: Vec<String> = diff
             .iter()
-            .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+            .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
             .cloned()
             .collect();
         if mine.is_empty() {
@@ -973,12 +973,12 @@ impl Store {
                     .map(str::trim)
                     .filter(|l| !l.is_empty())
                     .map(String::from)
-                    .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+                    .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
                     .collect()
             } else {
                 raw_touched
                     .into_iter()
-                    .filter(|f| !shared.iter().any(|s| fael_core::under(f, s)))
+                    .filter(|f| !shared.iter().any(|s| crate::overlap::under(f, s)))
                     .collect()
             };
             if effective.is_empty() {
@@ -989,13 +989,13 @@ impl Store {
                 .filter(|f| {
                     effective
                         .iter()
-                        .any(|p| fael_core::under(f, p) || fael_core::under(p, f))
+                        .any(|p| crate::overlap::under(f, p) || crate::overlap::under(p, f))
                 })
                 .cloned()
                 .collect();
             if !hit.is_empty() {
-                let class = fael_core::overlap_class(&mine, &effective)
-                    .unwrap_or(fael_core::OverlapClass::Prefix);
+                let class = crate::overlap::overlap_class(&mine, &effective)
+                    .unwrap_or(crate::overlap::OverlapClass::Prefix);
                 out.push(Dodge {
                     uid: pu,
                     title,

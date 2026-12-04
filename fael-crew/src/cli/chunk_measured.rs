@@ -7,7 +7,7 @@
 /// The hand-off to store: unchanged without a `measured:` line; with one, it must name `cmd:`
 /// and `result:`, and gets today's `date:` if it has none.
 pub(crate) fn check(handoff: &str) -> Result<String, String> {
-    let today = fael_core::rfc3339(fael_core::now_ms())[..10].to_string();
+    let today = fael_crew::ids::rfc3339(fael_crew::ids::now_ms())[..10].to_string();
     stamp(handoff, &today)
 }
 

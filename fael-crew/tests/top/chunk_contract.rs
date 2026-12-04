@@ -39,7 +39,7 @@ fn git(dir: &Path, args: &[&str]) {
 
 #[test]
 fn start_prints_the_contracts_on_its_scope_and_done_says_what_left_it() {
-    let tmp = std::env::temp_dir().join(format!("fael-contract-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-contract-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);

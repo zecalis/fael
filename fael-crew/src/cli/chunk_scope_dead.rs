@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn a_missing_token_warns_and_a_live_row_stays_silent() {
-        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_core::ulid()));
+        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("crew.db");
         let store = fael_crew::Store::open(&db).unwrap();
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn an_ambiguous_prefix_warns_with_both_ids() {
-        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_core::ulid()));
+        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("crew.db");
         let store = fael_crew::Store::open(&db).unwrap();
@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn a_chunk_uid_is_no_ledger_cite() {
-        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_core::ulid()));
+        let dir = std::env::temp_dir().join(format!("fael-dead-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("crew.db");
         let mut store = fael_crew::Store::open(&db).unwrap();
@@ -119,7 +119,7 @@ mod tests {
                     ..Default::default()
                 },
                 &[],
-                &fael_core::rfc3339(fael_core::now_ms()),
+                &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()),
             )
             .unwrap();
         let log = log_two();

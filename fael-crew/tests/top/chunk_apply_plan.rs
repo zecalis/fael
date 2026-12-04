@@ -28,7 +28,7 @@ fn fael(d: &Path, args: &[&str], stdin: Option<&str>) -> (bool, String, String) 
 
 #[test]
 fn apply_resolves_labels_with_plan_and_keeps_the_error_without() {
-    let d = std::env::temp_dir().join(format!("fael-apply-plan-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-apply-plan-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")

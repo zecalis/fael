@@ -41,7 +41,7 @@ fn commit(d: &Path, file: &str, subject: &str) {
 
 /// `(repo with a running chunk on src/x.rs, a second clone of origin to push main from, chunk uid)`
 fn fixture() -> (PathBuf, PathBuf, String) {
-    let tmp = std::env::temp_dir().join(format!("fael-drift-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-drift-{}", fael_crew::ids::ulid()));
     let (bare, d, o) = (tmp.join("origin.git"), tmp.join("repo"), tmp.join("other"));
     std::fs::create_dir_all(&bare).unwrap();
     git(&bare, &["init", "-q", "--bare", "-b", "main"]);

@@ -20,7 +20,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-brief-paths-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-brief-paths-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(d.join("src")).unwrap();
     std::fs::create_dir_all(d.join("e2e")).unwrap();
     std::fs::write(d.join("src/x.rs"), "").unwrap();

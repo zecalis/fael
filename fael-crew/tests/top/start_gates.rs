@@ -20,7 +20,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-gates-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-gates-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     let init = Command::new("git")
         .args(["init", "-q", "-b", "main"])
@@ -74,7 +74,7 @@ fn is_ancestor(d: &Path, tip: &str, head: &str) -> bool {
 
 /// A repo with one commit plus the worktrees `names`; returns (main, worktrees).
 fn stack_tree(names: &[&str]) -> (PathBuf, Vec<PathBuf>) {
-    let d = std::env::temp_dir().join(format!("fael-stack-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-stack-{}", fael_crew::ids::ulid()));
     let main = d.join("main");
     std::fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
@@ -386,7 +386,7 @@ fn stack_start_needs_partner_tip_on_a_real_tree() {
 /// Fixture for the start golden: a repo with one file, plan `pl` whose
 /// Scope section carries a fixed body (the one printed plan section).
 fn golden_repo() -> (PathBuf, PathBuf) {
-    let tmp = std::env::temp_dir().join(format!("fael-start-golden-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-start-golden-{}", fael_crew::ids::ulid()));
     let d = tmp.join("repo");
     std::fs::create_dir_all(d.join("src")).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);

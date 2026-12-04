@@ -5,7 +5,7 @@
 use super::overlap;
 use super::shared::effective;
 use super::store::err;
-use fael_core::under;
+use crate::overlap::under;
 use rusqlite::{OptionalExtension, Transaction, params};
 
 /// `(title, handoff, touched)`: one done / review word and the files its done claimed.
@@ -113,7 +113,7 @@ fn clashes(tx: &Transaction, id: i64, mine: &[String], app: &str) -> Result<Vec<
         if hits.is_empty() {
             continue;
         }
-        let class = fael_core::overlap_class(mine, &theirs)
+        let class = crate::overlap::overlap_class(mine, &theirs)
             .map(|c| c.as_str().to_string())
             .unwrap_or_else(|| "prefix".to_string());
         out.push((

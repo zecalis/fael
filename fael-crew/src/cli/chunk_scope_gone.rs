@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn removed_and_renamed_paths_warn_and_a_never_seen_path_stays_silent() {
-        let d = std::env::temp_dir().join(format!("fael-gone-{}", fael_core::ulid()));
+        let d = std::env::temp_dir().join(format!("fael-gone-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(d.join("e2e")).unwrap();
         git(&d, &["init", "-q", "-b", "main"]);
         std::fs::write(d.join("e2e/gone.ts"), "export const gone = 1;\n".repeat(5)).unwrap();

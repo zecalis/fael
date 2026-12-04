@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_fix_landed_only_when_a_naming_commit_is_on_the_base() {
-        let d = std::env::temp_dir().join(format!("fael-sweep-landed-{}", fael_core::ulid()));
+        let d = std::env::temp_dir().join(format!("fael-sweep-landed-{}", fael_crew::ids::ulid()));
         std::fs::create_dir_all(&d).unwrap();
         git(&d, &["init", "-q", "-b", "main"]);
         git(&d, &["commit", "-q", "--allow-empty", "-m", "init"]);

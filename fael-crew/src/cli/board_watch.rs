@@ -10,7 +10,7 @@ type GitOut = Option<(Option<i32>, String)>;
 
 /// `git <args>` in `dir`: its exit code and stdout.
 pub(crate) fn git_output(dir: &Path, args: &[&str]) -> GitOut {
-    let o = fael_core::git_cmd()
+    let o = fael_crew::gitx::git_cmd()
         .args(args)
         .current_dir(dir)
         .output()

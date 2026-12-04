@@ -74,7 +74,7 @@ pub(crate) fn db(r: &Repo) -> PathBuf {
 fn create(a: &Args, r: &Repo, name: &str, title: &str) -> Result<(), String> {
     let app = a.one("app").unwrap_or_default();
     let area = a.one("area").unwrap_or_else(|| "dev".into());
-    let now = fael_core::rfc3339(fael_core::now_ms());
+    let now = fael_crew::ids::rfc3339(fael_crew::ids::now_ms());
     in_repo(r)?;
     let mut s = Store::open(&db(r))?;
     let created = s.new_plan(&app, name, title, &area, a.one("parent").as_deref(), &now)?;
@@ -107,7 +107,7 @@ fn edit(a: &Args, r: &Repo, want: &str) -> Result<(), String> {
     };
     let mut s = open(r)?;
     let p = one(&s, want)?;
-    let now = fael_core::rfc3339(fael_core::now_ms());
+    let now = fael_crew::ids::rfc3339(fael_crew::ids::now_ms());
     let (_, rev) = match (a.one("append"), a.one("replace")) {
         (Some(_), Some(_)) => {
             return Err("rejected: --append or --replace, not both".into());
@@ -144,7 +144,7 @@ fn apply(r: &Repo, from: &str, dry: bool) -> Result<(), String> {
         format!("rejected: not a plan bill (`fael plan export <plan> --json`): {e}")
     })?;
     let mut s = open(r)?;
-    let (lines, rev) = s.bill(bill, &fael_core::rfc3339(fael_core::now_ms()), dry)?;
+    let (lines, rev) = s.bill(bill, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()), dry)?;
     for l in &lines {
         println!("{l}");
     }
@@ -168,7 +168,7 @@ fn changed_uids(lines: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let push = |tok: &str, out: &mut Vec<String>| {
         let t = tok.trim_matches(|c: char| !c.is_alphanumeric());
-        if fael_core::looks_like_id(t) && !out.iter().any(|o| o == t) {
+        if fael_crew::ids::looks_like_id(t) && !out.iter().any(|o| o == t) {
             out.push(t.to_string());
         }
     };
@@ -195,7 +195,7 @@ fn state(r: &Repo, verb: &str, want: &str) -> Result<(), String> {
     };
     let mut s = open(r)?;
     let p = one(&s, want)?;
-    let from = s.plan_state(p.id, to, &fael_core::rfc3339(fael_core::now_ms()))?;
+    let from = s.plan_state(p.id, to, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()))?;
     crate::board::register(r);
     println!("plan {} {from} → {to}", key(&p));
     Ok(())
@@ -205,7 +205,7 @@ fn state(r: &Repo, verb: &str, want: &str) -> Result<(), String> {
 fn drop(r: &Repo, want: &str) -> Result<(), String> {
     let mut s = open(r)?;
     let p = one(&s, want)?;
-    let from = s.plan_drop(p.id, &fael_core::rfc3339(fael_core::now_ms()))?;
+    let from = s.plan_drop(p.id, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()))?;
     crate::board::register(r);
     println!("plan {} {from} → dropped", key(&p));
     Ok(())

@@ -62,7 +62,7 @@ pub(crate) fn resolve_session<'a>(
     if !no_run {
         return None;
     }
-    let native = |s: &str| !s.is_empty() && fael_core::ts_ms(s).is_none();
+    let native = |s: &str| !s.is_empty() && fael_crew::ids::ts_ms(s).is_none();
     if let Some(v) = explicit.map(|v| v.trim().to_string()).filter(|v| native(v)) {
         return Some(v);
     }

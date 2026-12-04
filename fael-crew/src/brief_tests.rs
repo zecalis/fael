@@ -479,7 +479,7 @@ fn an_unseen_run_names_its_start_and_its_stall() {
         "{t}"
     );
     // a fresh stamp prints as is, with no stall and no never
-    let now = fael_core::rfc3339(fael_core::now_ms());
+    let now = crate::ids::rfc3339(crate::ids::now_ms());
     let t = rendered(Some(prev(Some(now.clone()))));
     assert!(t.contains(&format!("last seen {now}")), "{t}");
     assert!(!t.contains("never") && !t.contains("stalled"), "{t}");

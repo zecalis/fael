@@ -106,7 +106,7 @@ pub(crate) fn row_id(r: &Repo, e: String) -> String {
 }
 
 fn verb(a: &Args, rest: &[String], r: &Repo) -> Result<ExitCode, String> {
-    let now = fael_core::rfc3339(fael_core::now_ms());
+    let now = fael_crew::ids::rfc3339(fael_crew::ids::now_ms());
     let wt = r.root.to_string_lossy().into_owned();
     let branch = crate::journal::head_branch(&r.root);
     let run = a.one("run");
@@ -361,7 +361,7 @@ pub(crate) fn run_end(a: &Args, run: &str) -> Result<ExitCode, String> {
                 None => {}
             }
         }
-        st.run_end(run, cost, &fael_core::rfc3339(fael_core::now_ms()))?;
+        st.run_end(run, cost, &fael_crew::ids::rfc3339(fael_crew::ids::now_ms()))?;
     }
     Ok(ExitCode::SUCCESS)
 }

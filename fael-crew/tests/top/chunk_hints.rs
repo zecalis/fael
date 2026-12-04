@@ -20,7 +20,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-hints-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-hints-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     let mut git = Command::new("git");
     git.args(["init", "-q", "-b", "main"]).current_dir(&d);

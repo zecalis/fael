@@ -16,7 +16,7 @@ pub(super) enum Hit {
 }
 
 fn run(dir: &Path, index: Option<&Path>, args: &[&str]) -> Option<String> {
-    let mut c = fael_core::git_cmd();
+    let mut c = fael_crew::gitx::git_cmd();
     c.args(args).current_dir(dir);
     if let Some(i) = index {
         c.env("GIT_INDEX_FILE", i);
@@ -34,7 +34,7 @@ fn snapshot(dir: &Path) -> Option<String> {
         None,
         &["rev-parse", "--path-format=absolute", "--git-path", "index"],
     )?);
-    let tmp = std::env::temp_dir().join(format!("fael-snap-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-snap-{}", fael_crew::ids::ulid()));
     if real.is_file() {
         std::fs::copy(&real, &tmp).ok()?;
     }

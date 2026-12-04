@@ -494,7 +494,7 @@ fn held_names_the_chunk_of_this_worktree_only() {
 /// owner's word from the main checkout still reaches the running agent.
 #[test]
 fn inbox_leaves_out_the_runs_own_worktree_notes() {
-    let path = std::env::temp_dir().join(format!("fael-crew-inbox-{}.db", fael_core::ulid()));
+    let path = std::env::temp_dir().join(format!("fael-crew-inbox-{}.db", crate::ids::ulid()));
     let mut s = Store::open(&path).unwrap();
     let a = add(&mut s, "a", Some("brief"));
     start(&mut s, &a, "/b").unwrap();

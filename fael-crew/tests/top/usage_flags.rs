@@ -99,7 +99,7 @@ fn every_flag_a_chunk_verb_takes_is_in_its_usage() {
 
 /// What `fael chunk done <uid> "x" <extra…>` says on stderr, run in a scratch dir.
 fn rejected(extra: &[&str]) -> String {
-    let tmp = std::env::temp_dir().join(format!("fael-usage-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-usage-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&tmp).unwrap();
     let git = std::process::Command::new("git")
         .args(["init", "-q"])

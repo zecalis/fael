@@ -36,7 +36,7 @@ fn chunk(v: &Value, u: &str) -> Value {
 
 #[test]
 fn left_and_stale_ride_the_board() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-ls-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-ls-{}", fael_crew::ids::ulid()));
     let d = tmp.join("repo");
     std::fs::create_dir_all(&d).unwrap();
     assert!(

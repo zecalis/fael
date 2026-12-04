@@ -20,7 +20,7 @@ fn fael(dir: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 fn repo() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fael-plan-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-plan-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     assert!(
         Command::new("git")
@@ -40,7 +40,7 @@ fn write(p: PathBuf, body: &str) {
 
 #[test]
 fn outside_a_repo_says_so_and_leaves_no_db() {
-    let d = std::env::temp_dir().join(format!("fael-norepo-{}", fael_core::ulid()));
+    let d = std::env::temp_dir().join(format!("fael-norepo-{}", fael_crew::ids::ulid()));
     std::fs::create_dir_all(&d).unwrap();
     for args in [
         &["plan", "export", "p"][..],

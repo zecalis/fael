@@ -44,7 +44,7 @@ fn branch(d: &Path, name: &str, file: &str) {
 
 #[test]
 fn branches_say_push_state_and_the_chunks_a_stack_holds() {
-    let tmp = std::env::temp_dir().join(format!("fael-board-branches-{}", fael_core::ulid()));
+    let tmp = std::env::temp_dir().join(format!("fael-board-branches-{}", fael_crew::ids::ulid()));
     let (d, state) = (tmp.join("repo"), tmp.join("state"));
     std::fs::create_dir_all(&d).unwrap();
     let d = d.canonicalize().unwrap();

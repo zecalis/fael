@@ -27,7 +27,7 @@ fn base(heading: &str, few: bool) -> bool {
 /// their output.
 fn resume(o: &mut String, p: &Prev) {
     // the board's 30-min line: a live turn last seen before it reads stalled
-    let stale = fael_core::rfc3339(fael_core::now_ms().saturating_sub(30 * 60 * 1000));
+    let stale = crate::ids::rfc3339(crate::ids::now_ms().saturating_sub(30 * 60 * 1000));
     let at = p.last_seen.as_deref().unwrap_or(&p.started);
     let seen = match &p.last_seen {
         Some(s) => s.clone(),

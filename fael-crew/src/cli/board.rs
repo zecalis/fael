@@ -190,9 +190,9 @@ fn read(root: &Path, at: &str, stale: &str, a: &Args) -> Option<Project> {
 
 /// Now, and the RFC 3339 time 30 min ago: a live run last seen before it is `stalled`.
 pub(crate) fn clock() -> (String, String) {
-    let ms = fael_core::now_ms();
-    let stale = fael_core::rfc3339(ms.saturating_sub(30 * 60 * 1000));
-    (fael_core::rfc3339(ms), stale)
+    let ms = fael_crew::ids::now_ms();
+    let stale = fael_crew::ids::rfc3339(ms.saturating_sub(30 * 60 * 1000));
+    (fael_crew::ids::rfc3339(ms), stale)
 }
 
 impl Project {
@@ -493,7 +493,7 @@ fn lists(at: String, projects: Vec<&Project>) -> Board<'_> {
             if !holder {
                 continue;
             }
-            if *class == fael_core::OverlapClass::Exact {
+            if *class == fael_crew::overlap::OverlapClass::Exact {
                 if exact.is_none() {
                     exact = Some(partner);
                 }

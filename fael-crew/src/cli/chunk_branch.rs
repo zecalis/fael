@@ -26,7 +26,7 @@ fn trunk_name(root: &Path) -> Option<String> {
 
 /// Fetch first (fail-open), then the base to cut from. None = no resolvable base.
 fn base_ref(root: &Path) -> Option<String> {
-    let _ = fael_core::git_cmd()
+    let _ = fael_crew::gitx::git_cmd()
         .args(["fetch", "--prune", "--quiet"])
         .current_dir(root)
         .output();
@@ -82,12 +82,12 @@ fn unique_name(root: &Path, base: &str) -> String {
             return c;
         }
     }
-    format!("{base}-{}", fael_core::ulid()[..8].to_lowercase())
+    format!("{base}-{}", fael_crew::ids::ulid()[..8].to_lowercase())
 }
 
 /// Run git, returning stderr on failure for the actionable retry line.
 fn git_switch(root: &Path, args: &[&str]) -> Result<(), String> {
-    let o = fael_core::git_cmd()
+    let o = fael_crew::gitx::git_cmd()
         .args(args)
         .current_dir(root)
         .output()

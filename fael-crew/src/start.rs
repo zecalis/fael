@@ -573,7 +573,7 @@ fn claim_members(
 
 impl Store {
     pub fn start(&mut self, uid: &str, o: &Start, here: &Here) -> Result<Started, String> {
-        let mut run = o.run.clone().unwrap_or_else(fael_core::ulid);
+        let mut run = o.run.clone().unwrap_or_else(crate::ids::ulid);
         let today = &here.now[..here.now.len().min(10)];
         let mut wt = (!o.no_worktree).then_some(here.worktree);
         let tx = tx(self)?;
