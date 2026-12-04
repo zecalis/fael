@@ -173,7 +173,7 @@ pub(crate) fn natural(
         (["show", p, l], None) if !a.has("plan") => {
             // two uids for the multi loop, not a plan and a label: `show <u1> <u2>`
             // would otherwise read as plan `u1` holding label `u2`
-            if crate::core::looks_like_id(p) || crate::core::looks_like_id(l) {
+            if fael_crew::ids::looks_like_id(p) || fael_crew::ids::looks_like_id(l) {
                 return Ok(None);
             }
             (String::new(), Some((*p, *l)))

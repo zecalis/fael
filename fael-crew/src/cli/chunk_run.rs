@@ -291,12 +291,12 @@ fn resolve_issue_rows(r: &Repo, st: &mut fael_crew::Started) {
         return;
     }
     let log = crate::read(r);
-    let shut = core::closed(&log);
-    let gone = core::superseded(&log);
-    let succ = core::successors(&log);
+    let shut = fael_crew::ledger::closed(&log);
+    let gone = fael_crew::ledger::superseded(&log);
+    let succ = fael_crew::ledger::successors(&log);
     for id in st.chunks.iter_mut().flat_map(|c| &mut c.issues) {
         let bare = id.clone();
-        match core::resolve_row(&log, &bare) {
+        match fael_crew::ledger::resolve_row(&log, &bare) {
             Err(_) => {
                 *id = format!("{bare} — not found in the ledger");
             }

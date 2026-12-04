@@ -167,18 +167,18 @@ pub(crate) fn show(a: &Args, r: &Repo, keys: &[&str]) -> Result<ExitCode, String
 /// the usage log classifies by (the MCP side words it the same way).
 pub(crate) fn bad(verb: Option<&str>) -> String {
     if verb.is_some_and(|v| crate::chunk::VERBS.contains(&v)) {
-        return fael_core::help::wrong_args("chunk", verb, crate::chunk::USAGE);
+        return fael_crew::help::wrong_args("chunk", verb, crate::chunk::USAGE);
     }
     let v = verb.unwrap_or_default();
     if v.is_empty() {
         return format!(
             "rejected: chunk needs a verb\n{}",
-            fael_core::help::bare("chunk").unwrap_or_default()
+            fael_crew::help::bare("chunk").unwrap_or_default()
         );
     }
     let hint = crate::chunk::VERBS
         .iter()
-        .map(|n| (fael_core::levenshtein(n, v), n))
+        .map(|n| (fael_crew::text::levenshtein(n, v), n))
         .filter(|(d, _)| (1..=2).contains(d))
         .min_by_key(|(d, _)| *d)
         .map(|(_, n)| format!(" — did you mean {n}?"))
@@ -188,6 +188,6 @@ pub(crate) fn bad(verb: Option<&str>) -> String {
     // classifies by (the MCP side words it the same way).
     format!(
         "rejected: unknown chunk verb {v:?}{hint} — try 'fael chunk --help'\n{}",
-        fael_core::help::bare("chunk").unwrap_or_default()
+        fael_crew::help::bare("chunk").unwrap_or_default()
     )
 }

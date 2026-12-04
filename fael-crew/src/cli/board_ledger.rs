@@ -58,13 +58,13 @@ pub(crate) fn read(
     // under --watch, parsed once until the jsonl or the refs move (drift is a `git log`)
     let parsed = super::watch::ledger(&r.root, || {
         let log = crate::read(r);
-        let drifted = fael_core::drift::ids(&log, &r.root);
+        let drifted = fael_crew::ledger_drift::ids(&log, &r.root);
         (log, drifted)
     });
     let (log, drifted) = &*parsed;
-    let open = core::find(log, &core::Filter::default());
+    let open = fael_crew::ledger::find(log, &fael_crew::ledger::Filter::default());
     // a re-filed issue (`--supersedes`, self-heal) has a new id: walk back to the one linked
-    let pred: HashMap<&str, &str> = core::successors(log)
+    let pred: HashMap<&str, &str> = fael_crew::ledger::successors(log)
         .into_iter()
         .map(|(old, new)| (new, old))
         .collect();
@@ -80,13 +80,13 @@ pub(crate) fn read(
         None
     };
     let of = |kind: &'static str| open.iter().filter(move |r| r.kind == kind).copied();
-    let issues: Vec<&core::Row> = of("issue").collect();
+    let issues: Vec<&fael_crew::ledger::Row> = of("issue").collect();
     let unlinked: Vec<(String, Vec<String>)> = issues
         .iter()
         .filter(|r| fixer(&r.id).is_none() && !crate::group_hint::for_owner(r.to.as_deref()))
         .map(|r| (r.id.clone(), r.files.clone()))
         .collect();
-    let item = |row: &core::Row, issue: bool| {
+    let item = |row: &fael_crew::ledger::Row, issue: bool| {
         let chunk = issue.then(|| fixer(&row.id)).flatten();
         let owners = crate::group_hint::for_owner(row.to.as_deref());
         let hint = issue && chunk.is_none() && !owners;

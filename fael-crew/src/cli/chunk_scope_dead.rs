@@ -10,21 +10,21 @@ use std::collections::HashSet;
 pub(crate) fn warnings(
     title: &str,
     brief: &str,
-    log: &fael_core::Log,
+    log: &fael_crew::ledger::Log,
     store: &fael_crew::Store,
 ) -> Vec<String> {
     let text = format!("{title} {brief}");
     let mut seen: HashSet<String> = HashSet::new();
     let mut out = Vec::new();
-    for tok in fael_core::id_tokens(&text) {
+    for tok in fael_crew::ledger::id_tokens(&text) {
         if !seen.insert(tok.to_ascii_uppercase()) {
             continue;
         }
-        match fael_core::ref_state(log, tok) {
-            fael_core::Ref::One(_) => {}
-            fael_core::Ref::Many(rows) => out.push(many_line(tok, &rows)),
-            fael_core::Ref::Missing if store.is_chunk(tok) => {}
-            fael_core::Ref::Missing => {
+        match fael_crew::ledger::ref_state(log, tok) {
+            fael_crew::ledger::Ref::One(_) => {}
+            fael_crew::ledger::Ref::Many(rows) => out.push(many_line(tok, &rows)),
+            fael_crew::ledger::Ref::Missing if store.is_chunk(tok) => {}
+            fael_crew::ledger::Ref::Missing => {
                 out.push(format!("warning: brief cites {tok} — no such row"));
             }
         }
@@ -34,7 +34,7 @@ pub(crate) fn warnings(
 
 /// One ambiguous-cite warning: the token plus every row it matches, so the
 /// planner sees where it settled. Ids sorted for a stable line.
-fn many_line(tok: &str, rows: &[&fael_core::Row]) -> String {
+fn many_line(tok: &str, rows: &[&fael_crew::ledger::Row]) -> String {
     let mut ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
     ids.sort_unstable();
     format!(
@@ -48,8 +48,8 @@ fn many_line(tok: &str, rows: &[&fael_core::Row]) -> String {
 mod tests {
     use super::warnings;
 
-    fn row(id: &str) -> fael_core::Row {
-        fael_core::Row {
+    fn row(id: &str) -> fael_crew::ledger::Row {
+        fael_crew::ledger::Row {
             id: id.into(),
             kind: "issue".into(),
             text: "x".into(),
@@ -57,8 +57,8 @@ mod tests {
         }
     }
 
-    fn log_two() -> fael_core::Log {
-        fael_core::Log {
+    fn log_two() -> fael_crew::ledger::Log {
+        fael_crew::ledger::Log {
             rows: vec![
                 row("01M0000000000000000000001"),
                 row("01M0000000000000000000002"),

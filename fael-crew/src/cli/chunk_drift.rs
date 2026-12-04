@@ -139,7 +139,7 @@ fn main_log(root: &Path, main: &str, base: &str) -> Option<Vec<Commit>> {
 fn moved(
     log: &[Commit],
     live: &Live,
-    ledger: &fael_core::Log,
+    ledger: &fael_crew::ledger::Log,
     shut: &[Shut],
     stale: &[String],
 ) -> Moved {
@@ -176,7 +176,7 @@ fn moved(
         };
         let row = ledger.rows.iter().find(|r| r.id == id);
         // a cited row is in `stale` already (by id prefix or key)
-        let said = |r: &fael_core::Row| {
+        let said = |r: &fael_crew::ledger::Row| {
             stale.iter().any(|w| {
                 w.contains(&id[..id.len().min(8)])
                     || r.key.as_deref().is_some_and(|k| w.contains(k))
@@ -256,7 +256,7 @@ pub(super) fn fill(
     s: &Store,
     root: &Path,
     main: Option<&str>,
-    ledger: &fael_core::Log,
+    ledger: &fael_crew::ledger::Log,
     chunks: &mut [BoardChunk],
 ) {
     let (Some(main), Ok(lives)) = (main, s.live_runs(None)) else {
@@ -319,7 +319,7 @@ mod tests {
             scope: vec!["src/a.rs".into()],
             at: "2026-01-03T00:00:00.000Z".into(),
         }];
-        let m = moved(&log, &live, &fael_core::Log::default(), &shut, &[]);
+        let m = moved(&log, &live, &fael_crew::ledger::Log::default(), &shut, &[]);
         assert_eq!(m.behind, 3);
         assert_eq!(m.commits, ["aaaaaaaaa feat: in scope (#1)"]);
         assert_eq!(m.closed, ["chunk V v1 — closed work"]);

@@ -28,7 +28,7 @@ fn session_id(s: &str) -> &str {
 fn edits_path(session: &str, root: &Path) -> PathBuf {
     let id = session_id(session);
     let key = session_key(&format!("{id}\0{}", root.to_string_lossy()));
-    fael_core::stats::state_dir()
+    fael_crew::state::state_dir()
         .join("sessions")
         .join("edits")
         .join(format!("{key}.jsonl"))
@@ -37,7 +37,7 @@ fn edits_path(session: &str, root: &Path) -> PathBuf {
 fn started_path(session: &str, root: &Path) -> PathBuf {
     let id = session_id(session);
     let key = session_key(&format!("{id}\0{}", root.to_string_lossy()));
-    fael_core::stats::state_dir()
+    fael_crew::state::state_dir()
         .join("sessions")
         .join(format!("{key}.started"))
 }

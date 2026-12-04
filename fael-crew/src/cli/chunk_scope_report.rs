@@ -5,12 +5,12 @@
 use std::collections::HashSet;
 
 /// One line per open `from: report` row the title or brief names by id token.
-pub(crate) fn warnings(title: &str, brief: &str, log: &fael_core::Log) -> Vec<String> {
-    let shut = fael_core::closed(log);
+pub(crate) fn warnings(title: &str, brief: &str, log: &fael_crew::ledger::Log) -> Vec<String> {
+    let shut = fael_crew::ledger::closed(log);
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out = Vec::new();
-    for tok in fael_core::id_tokens(&format!("{title} {brief}")) {
-        let fael_core::Ref::One(row) = fael_core::ref_state(log, tok) else {
+    for tok in fael_crew::ledger::id_tokens(&format!("{title} {brief}")) {
+        let fael_crew::ledger::Ref::One(row) = fael_crew::ledger::ref_state(log, tok) else {
             continue;
         };
         if row.from_report() && !shut.contains(row.id.as_str()) && seen.insert(row.id.as_str()) {
@@ -26,8 +26,8 @@ pub(crate) fn warnings(title: &str, brief: &str, log: &fael_core::Log) -> Vec<St
 mod tests {
     use super::warnings;
 
-    fn row(id: &str, from: Option<&str>) -> fael_core::Row {
-        fael_core::Row {
+    fn row(id: &str, from: Option<&str>) -> fael_crew::ledger::Row {
+        fael_crew::ledger::Row {
             id: id.into(),
             kind: "issue".into(),
             text: "x".into(),
@@ -43,9 +43,9 @@ mod tests {
             "01M0000000000000000000002",
             "01M0000000000000000000003",
         );
-        let mut closed = fael_core::Row::new("x", "note", "closed it", vec![]);
+        let mut closed = fael_crew::ledger::Row::new("x", "note", "closed it", vec![]);
         closed.reference = Some(c.into());
-        let log = fael_core::Log {
+        let log = fael_crew::ledger::Log {
             rows: vec![
                 row(a, Some("report")),
                 row(b, Some("user")),

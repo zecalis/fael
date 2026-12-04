@@ -3,16 +3,35 @@
 //! elsewhere. Labels are per plan, so only a uid or an 8+-char prefix
 //! resolves across repos.
 //!
-//! Thin over `fael-core::work::elsewhere` — the scan itself lives there so
-//! `fael` and `fael-crew` cannot drift.
+//! Crew-owned (crate-cut): scans registered crew.dbs, no fael-core.
 
-use crate::{Repo, core};
-use std::path::{Path, PathBuf};
+use crate::Repo;
+use std::path::PathBuf;
 
-/// The main-checkout root holding `tok`, if it is a chunk uid (or prefix) in
-/// another repo fael knows. `None` for labels and for uids nowhere holds.
 pub(crate) fn elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
-    core::work::chunk_elsewhere(r, tok)
+    let t = tok.trim();
+    if t.len() < 8 || !t.starts_with('0') {
+        return None;
+    }
+    let mut roots = fael_crew::journalx::registered();
+    if !roots.iter().any(|p| p == &r.root) {
+        roots.push(r.root.clone());
+    }
+    for root in roots {
+        let fael = root.join(".fael");
+        let journal = fael_crew::journalx::journal_root(&root);
+        let db = fael_crew::db_at(journal.as_deref().unwrap_or(&fael));
+        let Ok(s) = fael_crew::Store::open(&db) else {
+            continue;
+        };
+        if s.is_chunk(t) {
+            if root == r.root {
+                continue;
+            }
+            return Some(root);
+        }
+    }
+    None
 }
 
 /// A full uid names one chunk (uids are fixed-length ULIDs, so the lookup is
@@ -21,7 +40,7 @@ pub(crate) fn elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
 /// the `chunk_missing` hook code and existing tests match on; the
 /// `fael-elsewhere cwd=<root>` line is the parse contract MCP reads
 /// (issue 01M5J6M1) — prose may drift, the machine line may not.
-pub(crate) fn message(tok: &str, root: &Path) -> String {
+pub(crate) fn message(tok: &str, root: &std::path::Path) -> String {
     let what = if tok.len() == 26 {
         format!("chunk {tok}")
     } else {

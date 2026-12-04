@@ -32,7 +32,7 @@ pub(crate) fn resolve(
     flag: Option<String>,
     handoff: &str,
     s: &Store,
-    log: &fael_core::Log,
+    log: &fael_crew::ledger::Log,
 ) -> Result<String, String> {
     let line = line(handoff);
     let (list, text) = match (flag, line) {
@@ -51,14 +51,14 @@ pub(crate) fn resolve(
     if toks == ["none"] {
         return Ok(text);
     }
-    let shut = fael_core::closed(log);
+    let shut = fael_crew::ledger::closed(log);
     let bad: Vec<&str> = toks
         .iter()
         .copied()
         .filter(|t| {
             !(s.is_chunk(t)
-                || matches!(fael_core::ref_state(log, t),
-                    fael_core::Ref::One(r) if !shut.contains(r.id.as_str())))
+                || matches!(fael_crew::ledger::ref_state(log, t),
+                    fael_crew::ledger::Ref::One(r) if !shut.contains(r.id.as_str())))
         })
         .collect();
     if !bad.is_empty() {
@@ -76,10 +76,10 @@ pub(crate) fn resolve(
             );
             continue;
         }
-        let kind = match fael_core::ref_state(log, t) {
-            fael_core::Ref::One(r) => r.kind.clone(),
-            fael_core::Ref::Many(_) => "ambiguous".to_string(),
-            fael_core::Ref::Missing => "missing".to_string(),
+        let kind = match fael_crew::ledger::ref_state(log, t) {
+            fael_crew::ledger::Ref::One(r) => r.kind.clone(),
+            fael_crew::ledger::Ref::Many(_) => "ambiguous".to_string(),
+            fael_crew::ledger::Ref::Missing => "missing".to_string(),
         };
         println!(
             "left: {t} is a ledger {kind} — shows on board left_open, not in the next brief (brief left_over follows chunk uids only)"

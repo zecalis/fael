@@ -14,7 +14,7 @@ pub(crate) const VERBS: &[&str] = fael_crew::workitems::PLAN_VERBS;
 
 pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {
     if rest.is_empty() {
-        println!("{}", fael_core::help::bare("plan").unwrap_or_default());
+        println!("{}", fael_crew::help::bare("plan").unwrap_or_default());
         return Ok(ExitCode::SUCCESS);
     }
     let r = repo()?;
@@ -52,7 +52,7 @@ pub(crate) fn cmd(a: &Args, rest: &[String]) -> Result<ExitCode, String> {
         Some("drop") if rest.len() == 2 => drop(&r, &rest[1]),
         Some("list") if rest.len() == 1 => list(&r),
         Some("lint") if rest.len() == 2 => return lint(&r, &rest[1]),
-        _ => Err(fael_core::help::wrong_args(
+        _ => Err(fael_crew::help::wrong_args(
             "plan",
             rest.first()
                 .map(String::as_str)

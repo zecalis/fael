@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::rc::Rc;
 
-type Parsed = (crate::core::Log, HashSet<String>);
+type Parsed = (fael_crew::ledger::Log, HashSet<String>);
 type GitOut = Option<(Option<i32>, String)>;
 
 /// `git <args>` in `dir`: its exit code and stdout.
