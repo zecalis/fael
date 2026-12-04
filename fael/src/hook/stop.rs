@@ -61,6 +61,12 @@ pub(super) fn seen(e: &Event) {
     if let Some(m) = model.as_deref() {
         let _ = core::work::mark_model(&db, &r.root.to_string_lossy(), session, m);
     }
+    let dir = r.journal.as_deref().unwrap_or(&r.fael).to_path_buf();
+    let wt = r.root.to_string_lossy().into_owned();
+    let _ = core::work_file::stamp_seen(&dir, &wt, session, &now);
+    if let Some(m) = model.as_deref() {
+        let _ = core::work_file::stamp_model(&dir, &wt, session, m);
+    }
 }
 
 /// PLAN-run-telemetry t3: report what the client says its session runs as and
@@ -92,6 +98,9 @@ pub(super) fn report(e: &Event) {
     };
     let db = core::work::db_for(r.journal.as_deref(), &r.fael);
     let _ = core::work::mark_report(&db, &r.root.to_string_lossy(), session, model, cost, client);
+    let dir = r.journal.as_deref().unwrap_or(&r.fael).to_path_buf();
+    let wt = r.root.to_string_lossy().into_owned();
+    let _ = core::work_file::stamp_report(&dir, &wt, session, model, cost, client);
 }
 
 /// The run this session's `chunk start` bound, wherever the session works now: a
@@ -114,6 +123,12 @@ fn seen_held(session: &str, model: Option<&str>) {
     if let Some(m) = model {
         let _ = core::work::mark_model_session(Path::new(&db), session, m);
     }
+    if let Some(dir) = Path::new(&db).parent() {
+        let _ = core::work_file::stamp_seen(dir, "", session, &now);
+        if let Some(m) = model {
+            let _ = core::work_file::stamp_model(dir, "", session, m);
+        }
+    }
     if n == 0 {
         let _ = std::fs::remove_file(m);
     }
@@ -133,6 +148,9 @@ fn report_held(session: &str, model: Option<&str>, cost: Option<f64>, client: Op
         return;
     };
     let _ = core::work::mark_report_session(Path::new(&db), session, model, cost, client);
+    if let Some(dir) = Path::new(&db).parent() {
+        let _ = core::work_file::stamp_report(dir, "", session, model, cost, client);
+    }
 }
 
 /// PLAN-fael-visible-secretary chunk 4: the turn's receipt for the user —
