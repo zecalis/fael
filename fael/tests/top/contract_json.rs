@@ -127,6 +127,13 @@ fn held_done_json_stdin_json_object() {
     assert!(!ok, "{out}{err}");
     let v: serde_json::Value = serde_json::from_str(out.trim()).expect("one JSON object");
     assert_eq!(v["gate"]["refused"], true, "{v}");
+
+    // a present-but-wrong-typed field rejects fail-closed — dropping `linked`
+    // would pass the gate with an open linked issue still out
+    let bad = format!("{{\"files\":[\"src/a.rs\"],\"linked\":{linked:?}}}");
+    let (ok, out, err) = fael(&d, &["held", "done", "--json"], &bad);
+    assert!(!ok, "wrong-typed linked must reject: {out}{err}");
+    assert!(err.contains("must be an array of strings"), "{err}");
 }
 
 /// 5c: `held start --json` is the same envelope and never a gate — nothing

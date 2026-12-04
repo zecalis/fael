@@ -77,16 +77,32 @@ fn parse_input(raw: &str) -> Result<HeldInput, String> {
     if raw.trim_start().starts_with('{') {
         let v: serde_json::Value =
             serde_json::from_str(raw).map_err(|e| format!("held: stdin JSON: {e}"))?;
-        let strs = |k: &str| {
-            v.get(k)
-                .and_then(|v| v.as_array())
-                .unwrap_or(&vec![])
-                .iter()
-                .filter_map(|s| s.as_str().map(String::from))
-                .collect::<Vec<_>>()
+        // a present-but-wrong-typed field is a reject, never a silent drop:
+        // dropping `linked` would pass the done gate with an open linked issue
+        let strs = |k: &str| -> Result<Vec<String>, String> {
+            match v.get(k) {
+                None | Some(serde_json::Value::Null) => Ok(vec![]),
+                Some(a) => a
+                    .as_array()
+                    .ok_or_else(|| format!("held: stdin JSON: {k:?} must be an array of strings"))?
+                    .iter()
+                    .map(|s| {
+                        s.as_str().map(String::from).ok_or_else(|| {
+                            format!("held: stdin JSON: {k:?} must be an array of strings")
+                        })
+                    })
+                    .collect(),
+            }
         };
-        let since = v.get("since").and_then(|s| s.as_str()).map(String::from);
-        return Ok((strs("files"), strs("scope"), strs("linked"), since));
+        let since = match v.get("since") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(s) => Some(
+                s.as_str()
+                    .map(String::from)
+                    .ok_or("held: stdin JSON: \"since\" must be a string")?,
+            ),
+        };
+        return Ok((strs("files")?, strs("scope")?, strs("linked")?, since));
     }
     let hook::held_done_gate::Input {
         files,
