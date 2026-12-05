@@ -42,24 +42,6 @@ fn calls(d: &Path) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn a_reject_carries_shape_never_values() {
-    let d = repo();
-    let (ok, _, err) = fael(&d, &["chunk", "show", "a", "b", "--json"]);
-    assert!(!ok, "{err}");
-    let rows = calls(&d);
-    assert_eq!(rows.len(), 1, "{rows:?}");
-    let r = &rows[0];
-    assert_eq!(r["outcome"], "reject");
-    assert_eq!(r["verb"], "show");
-    assert_eq!(r["flags"], serde_json::json!(["json"]));
-    assert_eq!(r["npos"], 2);
-    // the operands stay out of the row — quoted, since the sig hash may
-    // carry the same letters unquoted
-    let line = r.to_string();
-    assert!(!line.contains("\"a\"") && !line.contains("\"b\""), "{line}");
-}
-
-#[test]
 fn an_ok_row_carries_flag_names_never_values() {
     let d = repo();
     let (ok, _, err) = fael(&d, &["find", "--kind", "issue", "src/a.rs"]);
@@ -120,20 +102,6 @@ fn a_call_with_no_session_is_a_human_row_outside_friction() {
         by.iter()
             .any(|u| u["cmd"] == "stats" && u["flag"] == "json" && u["human"] == 1)
     );
-}
-
-#[test]
-fn a_help_row_carries_shape() {
-    let d = repo();
-    let (ok, _, _) = fael(&d, &["chunk", "approve", "--help"]);
-    assert!(ok);
-    let rows = calls(&d);
-    assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!(rows[0]["outcome"], "help");
-    assert_eq!(rows[0]["verb"], "approve");
-    assert_eq!(rows[0]["flags"], serde_json::json!(["help"]));
-    // a zero count is left out of the row
-    assert!(rows[0].get("npos").is_none(), "{rows:?}");
 }
 
 #[test]

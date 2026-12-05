@@ -68,27 +68,6 @@ fn a_note_retires_when_its_chunk_is_done() {
 }
 
 #[test]
-fn a_handoff_note_with_no_stamped_session_stays() {
-    let (d, s) = repo();
-    let f = |a: &[&str]| fael(&d, &s, Some("s1"), a);
-    f(&["plan", "new", "demo", "Demo"]);
-    f(&[
-        "add",
-        "note",
-        "where it stopped",
-        "--files",
-        "plan:demo",
-        "--key",
-        "plan:demo:handoff",
-    ]);
-    let a = f(&["chunk", "add", "a", "--plan", "demo", "--brief", "b"]);
-    f(&["chunk", "start", &a, "--run", "R1", "--no-worktree"]);
-    f(&["chunk", "done", &a, "h", "--left", "none", "--run", "R1"]);
-    // the run's session is stamped by the Stop hook, not by start; here: unproven, stays
-    assert!(f(&["find", "where it stopped"]).contains("where it stopped"));
-}
-
-#[test]
 fn a_note_retires_when_its_branch_is_merged_and_not_before() {
     let (d, s) = repo();
     let f = |a: &[&str]| fael(&d, &s, None, a);

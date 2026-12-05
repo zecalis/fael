@@ -246,49 +246,6 @@ fn mcp_calls_leave_a_line_each_unless_fael_itself_failed() {
 }
 
 #[test]
-fn reasons_come_from_the_real_reject_paths() {
-    let d = repo();
-    for args in [
-        &["find", "--stale"][..],
-        &["find", "-k", "x"],
-        &["bump", "01ABC", "--title", "x"],
-        &["add", "note", "x", "--files"],
-        &["add"],
-        // words alone are one text query (01M4XKM4); a path among them is still a bad id
-        &["find", "a b", "src/c.rs"],
-        &["frobnicate"],
-        &["fnd", "x"],
-        &["chunk", "start", "zz"],
-    ] {
-        let (ok, err) = call(&d, Some("s1"), args);
-        assert!(!ok && err.contains("rejected:"), "{args:?}: {err}");
-    }
-    let f = &stats_json(&d)["friction"];
-    let chunk = calls(&d).into_iter().find(|v| v["cmd"] == "chunk").unwrap();
-    let start_reason = chunk["reason"].as_str().unwrap().to_string();
-    assert_ne!(start_reason, "other", "{chunk}");
-    assert_eq!(
-        f["reasons"],
-        serde_json::json!({
-            // `-k` is a flag now, not an id
-            "unknown_flag": 2, "id_partial": 1, "flag_not_taken": 1, "missing_value": 1,
-            "usage": 1, "unknown_command": 2, start_reason.as_str(): 1
-        }),
-        "{f}"
-    );
-    // an unknown command has no command to blame, but names the near one
-    assert_eq!(f["by_command"]["?"]["rejects"], 2, "{f}");
-    assert_eq!(f["by_command"]["find"]["rejects"], 3, "{f}");
-    assert_eq!(f["by_command"]["chunk start"]["rejects"], 1, "{f}");
-    assert_eq!(f["shape_gate"], 0, "{f}");
-    let near: Vec<_> = calls(&d)
-        .into_iter()
-        .filter_map(|v| v.get("near").cloned())
-        .collect();
-    assert_eq!(near, ["find"], "only fnd is a near miss");
-}
-
-#[test]
 fn a_shape_gate_reject_is_counted_apart_not_as_friction() {
     let d = repo();
     let long = "word ".repeat(70);

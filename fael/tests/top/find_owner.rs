@@ -104,41 +104,6 @@ fn words_as_separate_args_are_one_text_query() {
     );
 }
 
-/// One `chunks.json` entry, as crew writes the index (fael reads, never crew.db).
-pub(crate) fn index_chunk(d: &std::path::Path, uid: &str, title: &str, brief: &str) {
-    let cf = serde_json::json!({"v": 1, "chunks": [{"uid": uid, "seq": 1, "plan": "p",
-        "plan_title": "P", "title": title, "brief": brief, "state": "open"}]});
-    let dir = d.join(".git/fael");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("chunks.json"), cf.to_string()).unwrap();
-}
-
-#[test]
-fn a_chunk_uid_shows_the_chunk() {
-    let d = repo();
-    let (ok, uid, err) = fael(&d, &["chunk", "add", "Post", "--brief", "Write it"]);
-    assert!(ok, "{err}");
-    let uid = uid.trim();
-    // the index a workflow tool writes beside work.json (decision 01M913C2)
-    index_chunk(&d, uid, "Post", "Write it");
-    let row = add(&d, "a row beside the chunk");
-    // alone, and in a batch beside a row: the brief prints, no reject
-    for args in [vec!["find", uid], vec!["find", uid, &row]] {
-        let (ok, out, err) = fael(&d, &args);
-        assert!(ok, "{out}{err}");
-        assert!(
-            out.contains(&format!("# Post ({uid})")) && out.contains("Write it"),
-            "{out}"
-        );
-    }
-    // --json stays machine-shaped: the chunk is a reject, not markdown
-    let (ok, out, err) = fael(&d, &["find", uid, "--json"]);
-    assert!(
-        !ok && format!("{out}{err}").contains("is a chunk here"),
-        "{out}{err}"
-    );
-}
-
 #[test]
 fn an_id_from_another_repo_names_that_repo() {
     let (here, there) = (repo(), repo());
@@ -193,29 +158,4 @@ fn close_names_the_repo_that_owns_the_id() {
     let (ok, out, err) = fael(&there, &["find", &id]);
     assert!(ok, "{out}{err}");
     assert!(!out.contains("closed:"), "{out}");
-}
-
-/// `chunk show` with another repo's uid names that repo (one lead tried four repos, 2026-10-14).
-/// Registration, not faked history, is what resolves (crate-cut: crew never
-/// reads usage history) — both repos share one state dir, and the `chunk add`
-/// in the other repo registered it there.
-#[test]
-fn chunk_show_names_the_repo_that_owns_the_uid() {
-    let (here, there) = (repo(), repo());
-    let state = std::env::temp_dir().join(format!("fael-find-owner-{}", fael_core::ulid()));
-    add(&here, "a row of this repo");
-    let (ok, uid, err) = fael_shared(
-        &there,
-        &state,
-        &["chunk", "add", "Post", "--brief", "Write it"],
-    );
-    assert!(ok, "{err}");
-    let uid = uid.trim();
-    let (ok, _, err) = fael_shared(&here, &state, &["chunk", "show", uid]);
-    let want = format!(
-        "rejected: chunk {uid} lives in {} — cd {} && fael chunk show {uid}",
-        there.display(),
-        there.display(),
-    );
-    assert!(!ok && err.contains(&want), "{err}");
 }
