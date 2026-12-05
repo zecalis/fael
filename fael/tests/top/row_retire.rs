@@ -52,10 +52,16 @@ fn a_note_retires_when_its_chunk_is_done() {
     let f = |a: &[&str]| fael(&d, &s, None, a);
     git(&d, &["switch", "-qc", "feat/x"]);
     f(&["add", "note", "stopped at step two", "--files", "plan:demo"]);
-    let a = f(&["chunk", "add", "a", "--brief", "b"]);
-    f(&["chunk", "start", &a, "--run", "R1"]);
     assert!(f(&["find", "stopped"]).contains("stopped at step two"));
-    f(&["chunk", "done", &a, "h", "--left", "none", "--run", "R1"]);
+    // what a workflow tool leaves when it ends the chunk's run on this branch: one
+    // `runs.jsonl` history line (contract 5b), never crew.db
+    let j = d.join(".git/fael");
+    std::fs::create_dir_all(&j).unwrap();
+    std::fs::write(
+        j.join("runs.jsonl"),
+        "{\"v\":1,\"run\":\"R1\",\"chunk\":\"U1\",\"started\":\"2026-01-01T00:00:00Z\",\"ended\":\"2999-01-01T00:00:00Z\",\"branch\":\"feat/x\",\"done\":true}\n",
+    )
+    .unwrap();
     assert!(f(&["find", "stopped"]).starts_with("no open row matches"));
     let all = f(&["find", "stopped", "--all"]);
     assert!(all.contains("(retired)"), "{all}");

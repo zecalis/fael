@@ -257,11 +257,7 @@ fn a_worktree_holding_a_chunk_run_gets_the_checkpoint_at_a_commit() {
     let d = repo();
     seed(&d);
     edit_in(&d, "s-h4", "src/a.rs");
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    super::workctx::hold(&d, "U1");
     let out = commit_search(&d, "s-h4");
     assert!(out.contains("checkpoint — after this commit"), "{out}");
 }

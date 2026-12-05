@@ -10,10 +10,10 @@ cd fael
 cargo test --workspace
 ```
 
-Rust 1.89 or newer. The workspace has three crates: `fael-core` (log format, find, rules — no git,
-no cwd; never depends on `fael-crew`), `fael-crew` (plans, chunks, board store and the `fael-crew` binary
-`fael` execs for those verbs — links no other workspace crate; `cargo install --path fael-crew`) and `fael`
-(CLI, MCP server, hooks, install — does not depend on `fael-crew`).
+Rust 1.89 or newer. The workspace has two crates: `fael-core` (log format, find, rules — no git,
+no cwd) and `fael` (CLI, MCP server, hooks, install). `fael-crew` (plans, chunks, board store, the
+binary `fael` execs for `plan|chunk|board`) lives in its own private repo and talks to `fael` only through
+its public contracts (CLI JSON, MCP, hooks); fael tests that need it do not build it here.
 
 ### Fast test loop
 

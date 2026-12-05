@@ -1,6 +1,6 @@
 //! Session start (hand-offs and assigned rows) and the edit push (each row once per session).
 
-use super::{fael, git, json, repo};
+use super::{fael, git, json, repo, workctx};
 
 #[test]
 fn session_start_and_edit_push() {
@@ -187,22 +187,17 @@ fn id_rule_rides_the_reject_not_the_session_start() {
 #[test]
 fn session_start_shows_held_chunks_last_note_under_the_chunk_line() {
     let d = repo();
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(
+    let uid = "U1".to_string();
+    workctx::write_runs(
         &d,
-        &["chunk", "start", &uid, "--run", "R1", "--client", "claude"],
-        "",
+        vec![workctx::run(
+            &d,
+            &uid,
+            None,
+            serde_json::json!({"client": "claude"}),
+        )],
     );
-    assert!(ok, "{err}");
-    let (ok, _, err) = super::fael_env(
-        &d,
-        &["chunk", "note", &uid, "stopped at step 3"],
-        "",
-        &[("FAEL_SESSION", "writer")],
-    );
-    assert!(ok, "{err}");
+    workctx::note(&d, &uid, "stopped at step 3", Some("writer"), &d);
     let input = format!(
         r#"{{"cwd":{},"session_id":"s2","source":"startup","client":"opencode"}}"#,
         json(&d)

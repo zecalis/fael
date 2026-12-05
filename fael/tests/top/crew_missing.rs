@@ -1,4 +1,4 @@
-//! `fael` without `fael-crew` beside it or on PATH: the crew verbs say how to install it and
+//! `fael` without `fael-crew` beside it or on PATH: the crew verbs say fael crew ships apart from fael and
 //! exit 1; the core verbs (add, find, close) never notice. The binary is copied to a bare
 //! directory, so no sibling `fael-crew` is found, and PATH holds only git. Unix: the PATH is a symlink.
 #![cfg(unix)]
@@ -55,7 +55,7 @@ fn run(bin: &Path, work: &Path, args: &[&str]) -> (bool, String, String) {
 }
 
 #[test]
-fn crew_verbs_name_the_install_command_and_core_verbs_still_work() {
+fn crew_verbs_say_crew_ships_apart_and_core_verbs_still_work() {
     let (bin, work) = bare_fael();
     for argv in [
         &["plan", "export", "x"][..],
@@ -64,10 +64,7 @@ fn crew_verbs_name_the_install_command_and_core_verbs_still_work() {
     ] {
         let (ok, out, err) = run(&bin, &work, argv);
         assert!(!ok, "{argv:?}: {out}");
-        assert!(
-            err.contains("cargo install --path fael-crew"),
-            "{argv:?}: {err}"
-        );
+        assert!(err.contains("ships apart from fael"), "{argv:?}: {err}");
     }
     let (ok, out, err) = run(
         &bin,
@@ -81,13 +78,10 @@ fn crew_verbs_name_the_install_command_and_core_verbs_still_work() {
     let (ok, out, err) = run(&bin, &work, &["close", &id, "done"]);
     assert!(ok, "{out}{err}");
     // help for the crew verbs needs the binary too: without it even
-    // `fael chunk --help` names the install command (crate-cut: crew help
+    // `fael chunk --help` names the missing binary (crate-cut: crew help
     // lives in fael-crew now, fael keeps only the missing-binary line)
     let (ok, _, err) = run(&bin, &work, &["chunk", "--help"]);
-    assert!(
-        !ok && err.contains("cargo install --path fael-crew"),
-        "{err}"
-    );
+    assert!(!ok && err.contains("ships apart from fael"), "{err}");
     // help for the core still prints without crew
     let (ok, out, _) = run(&bin, &work, &["--help"]);
     assert!(ok && out.contains("fael add"), "{out}");

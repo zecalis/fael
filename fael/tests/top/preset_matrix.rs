@@ -9,7 +9,7 @@
 //! which point FAEL_STATE_DIR at the test's scratch home (never the real one).
 
 use super::preset::{fael, hook, id_of, scratch};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Add A, duplicate-add it, supersede A -> B, close B — every repeat names
 /// the existing row. Returns the (A, B) ids for the ledger assertions.
@@ -173,95 +173,5 @@ fn preset_two_sessions_both_get_the_row() {
     assert!(
         second.contains(&short),
         "s2 is handed the row too: {second}"
-    );
-}
-
-#[test]
-fn preset_clone_passes_chunk_and_plan_lint_with_no_config_edit() {
-    let (home, repo) = scratch();
-    // crew verbs exec the fael-crew binary beside fael — a workspace build
-    // puts it there; a partial `-p fael` build does not
-    let crew = PathBuf::from(env!("CARGO_BIN_EXE_fael"))
-        .with_file_name(format!("fael-crew{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        crew.is_file(),
-        "{} is missing — run `cargo test --workspace` (or `cargo build --workspace`) first",
-        crew.display()
-    );
-    let (ok, out, err) = fael(&home, &repo, &["install", "--preset", "multi-agent"]);
-    assert!(ok, "{out} {err}");
-    let cfg_before = std::fs::read_to_string(repo.join(".fael/config.toml")).unwrap();
-
-    std::fs::create_dir_all(repo.join("src")).unwrap();
-    std::fs::write(repo.join("src/a.rs"), "// x\n").unwrap();
-    let (ok, out, err) = fael(&home, &repo, &["plan", "new", "smoke", "Smoke plan"]);
-    assert!(ok, "{out} {err}");
-    let (ok, out, err) = fael(
-        &home,
-        &repo,
-        &[
-            "chunk",
-            "add",
-            "Smoke chunk",
-            "--plan",
-            "smoke",
-            "--scope",
-            "src/",
-            "--brief",
-            "Smoke it",
-        ],
-    );
-    assert!(ok, "{out} {err}");
-    let u = out.trim().to_string();
-    let (ok, out, err) = fael(&home, &repo, &["plan", "lint", "smoke"]);
-    assert!(ok, "{out} {err}");
-    assert!(out.contains("no dangling refs"), "{out}");
-    // resume: the second start returns the same live run, short
-    let (ok, first, err) = fael(&home, &repo, &["chunk", "start", &u, "--session", "S1"]);
-    assert!(ok, "{err}");
-    let run = first
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .split_whitespace()
-        .nth(2)
-        .unwrap_or_default()
-        .to_string();
-    assert!(!run.is_empty() && first.contains("Smoke it"), "{first}");
-    let (ok, second, err) = fael(&home, &repo, &["chunk", "start", &u, "--session", "S1"]);
-    assert!(ok, "{err}");
-    assert!(second.contains("(resumed)"), "same live R, short: {second}");
-    assert!(
-        second.contains(&format!("fael run {run}")),
-        "same run id: {second}"
-    );
-    // done with no change lands in review with the handoff recorded
-    let (ok, out, err) = fael(
-        &home,
-        &repo,
-        &[
-            "chunk",
-            "done",
-            &u,
-            "smoke done",
-            "--left",
-            "none",
-            "--no-change",
-            "--review",
-            "clean",
-        ],
-    );
-    assert!(ok, "{out} {err}");
-    let (ok, out, _) = fael(&home, &repo, &["chunk", "show", &u]);
-    assert!(ok, "{out}");
-    assert!(
-        out.contains("review") && out.contains("smoke done"),
-        "{out}"
-    );
-
-    assert_eq!(
-        std::fs::read_to_string(repo.join(".fael/config.toml")).unwrap(),
-        cfg_before,
-        "chunk + lint pass with zero config edits"
     );
 }

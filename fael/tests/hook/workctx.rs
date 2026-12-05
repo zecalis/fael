@@ -58,3 +58,26 @@ pub(crate) fn write_chunks(d: &Path, chunks: Vec<Value>) {
     let cf = json!({"v": 1, "chunks": chunks, "updated": ""});
     std::fs::write(dir(d).join("chunks.json"), cf.to_string()).unwrap();
 }
+
+/// A live run of chunk `uid` in this worktree, no session bound: what `chunk start` leaves.
+pub(crate) fn hold(d: &Path, uid: &str) {
+    write_runs(d, vec![run(d, uid, None, json!({}))]);
+}
+
+/// A note on chunk `uid`'s live run, written from `from`'s worktree by `session`: what
+/// `chunk note` leaves in `work.json`. Ids count up from 1.
+pub(crate) fn note(d: &Path, uid: &str, text: &str, session: Option<&str>, from: &Path) {
+    let mut rs = runs(d);
+    for r in rs.iter_mut().filter(|r| r["chunk"] == uid) {
+        let notes = r["notes"].as_array().cloned().unwrap_or_default();
+        let mut n =
+            json!({"id": (notes.len() + 1).to_string(), "text": text, "worktree": wt(from)});
+        if let Some(s) = session {
+            n["session"] = json!(s);
+        }
+        let mut all = notes;
+        all.push(n);
+        r["notes"] = json!(all);
+    }
+    write_runs(d, rs);
+}
