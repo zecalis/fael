@@ -145,59 +145,6 @@ fn the_same_close_from_another_session_stamps_no_shown() {
     assert!(row.get("shown").is_none(), "{row}");
 }
 
-#[test]
-fn a_done_bump_stamps_done() {
-    let (d, s) = repo();
-    git(&d, &["add", "src/a.rs", "src/b.rs"]);
-    git(&d, &["commit", "-qm", "add ab"]);
-    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    git(
-        &d,
-        &[
-            "symbolic-ref",
-            "refs/remotes/origin/HEAD",
-            "refs/remotes/origin/main",
-        ],
-    );
-    git(&d, &["switch", "-qc", "feat/x"]);
-    let full = add_id(
-        &d,
-        &s,
-        Some("SD"),
-        &[
-            "add",
-            "decision",
-            "two-file rule",
-            "--files",
-            "src/a.rs,src/b.rs",
-        ],
-    );
-    let chunk = fael(&d, &s, Some("SD"), &["chunk", "add", "c1", "--brief", "b1"])
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_string();
-    fael(
-        &d,
-        &s,
-        Some("SD"),
-        &["chunk", "start", &chunk, "--run", "R1"],
-    );
-    std::fs::write(d.join("src/a.rs"), "changed\n").unwrap();
-    git(&d, &["add", "src/a.rs"]);
-    git(&d, &["commit", "-qm", "change a"]);
-    let out = fael(
-        &d,
-        &s,
-        Some("SD"),
-        &["chunk", "done", &chunk, "h\nleft: none", "--run", "R1"],
-    );
-    assert!(out.contains(&full[..8]), "{out}");
-    fael(&d, &s, Some("SD"), &["bump", &full]);
-    let row = close_row(&d, &full);
-    assert_eq!(row["shown"], serde_json::json!(["done"]), "{row}");
-}
-
 fn mcp_close(d: &Path, s: &Path, session: &str, id: &str) -> String {
     let mut c = Command::new(env!("CARGO_BIN_EXE_fael"));
     c.arg("mcp")

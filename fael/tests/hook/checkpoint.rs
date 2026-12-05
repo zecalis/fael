@@ -20,8 +20,7 @@ fn commit(d: &Path) -> String {
 }
 
 fn note(d: &Path, uid: &str, text: &str) {
-    let (ok, _, err) = fael(d, &["chunk", "note", uid, text], "");
-    assert!(ok, "{err}");
+    super::workctx::note(d, uid, text, Some("s1"), d);
 }
 
 const ASK: &str = "checkpoint — after this commit";
@@ -29,13 +28,11 @@ const ASK: &str = "checkpoint — after this commit";
 #[test]
 fn a_commit_asks_once_per_run_per_session() {
     let d = super::repo();
-    assert!(!commit(&d).contains(ASK), "no crew.db: silent");
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
+    assert!(!commit(&d).contains(ASK), "no work.json: silent");
+    let uid = "U1".to_string();
+    super::workctx::write_runs(&d, vec![]);
     assert!(!commit(&d).contains(ASK), "no live run: silent");
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    super::workctx::hold(&d, &uid);
     let first = commit(&d);
     assert!(first.contains(ASK) && first.contains(&uid), "{first}");
     assert!(!commit(&d).contains(ASK), "no note between: key spent");

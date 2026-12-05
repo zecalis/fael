@@ -1,6 +1,6 @@
 //! The inbox line: notes left for the running chunk, said at session start.
 
-use super::{fael, json, repo};
+use super::{fael, json, repo, workctx};
 
 /// Several notes waiting at session start are one inbox line: one header and
 /// one reply/show tail, a bullet per note — not a line (and tail) per note.
@@ -9,27 +9,12 @@ use super::{fael, json, repo};
 #[test]
 fn several_inbox_notes_share_one_tail() {
     let d = repo();
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
     let wt = super::sibling(&d);
-    let (ok, _, err) = super::fael_env(
-        &d,
-        &["chunk", "note", &uid, "own checkpoint"],
-        "",
-        &[("FAEL_SESSION", "other")],
-    );
-    assert!(ok, "{err}");
+    workctx::note(&d, &uid, "own checkpoint", Some("other"), &d);
     for text in ["first word", "second word", "third word"] {
-        let (ok, _, err) = super::fael_env(
-            &wt,
-            &["chunk", "note", &uid, text],
-            "",
-            &[("FAEL_SESSION", "other")],
-        );
-        assert!(ok, "{err}");
+        workctx::note(&d, &uid, text, Some("other"), &wt);
     }
     let input = format!(
         r#"{{"cwd":{},"session_id":"s1","source":"startup"}}"#,
@@ -58,17 +43,13 @@ fn several_inbox_notes_share_one_tail() {
 #[test]
 fn session_start_fits_a_long_note_in_one_line() {
     let d = repo();
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
     // token-heavy: an id-like run costs 1 token per 2 chars, so 2000 chars
     // would blow the 800-token kickoff budget if inlined whole
     let long = "A1".repeat(1000);
     assert_eq!(long.len(), 2000);
-    let (ok, _, err) = fael(&super::sibling(&d), &["chunk", "note", &uid, &long], "");
-    assert!(ok, "{err}");
+    workctx::note(&d, &uid, &long, None, &super::sibling(&d));
     let input = format!(
         r#"{{"cwd":{},"session_id":"s1","source":"startup"}}"#,
         json(&d)
@@ -107,20 +88,11 @@ fn session_start_fits_a_long_note_in_one_line() {
 #[test]
 fn own_note_stays_silent_while_another_session_note_shows() {
     let d = repo();
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
     let wt = super::sibling(&d);
     for (text, sess) in [("from other", "other"), ("from s1", "s1")] {
-        let (ok, _, err) = super::fael_env(
-            &wt,
-            &["chunk", "note", &uid, text],
-            "",
-            &[("FAEL_SESSION", sess)],
-        );
-        assert!(ok, "{err}");
+        workctx::note(&d, &uid, text, Some(sess), &wt);
     }
     let input = format!(
         r#"{{"cwd":{},"session_id":"s1","source":"startup"}}"#,
@@ -142,22 +114,13 @@ fn own_note_stays_silent_while_another_session_note_shows() {
 fn inbox_note_appears_at_next_edit_once() {
     let d = repo();
     std::fs::write(d.join("src/a.rs"), "// a\n").unwrap();
-    let (ok, out, err) = fael(&d, &["chunk", "add", "T", "--brief", "b"], "");
-    assert!(ok, "{err}");
-    let uid = out.trim().to_string();
-    let (ok, _, err) = fael(&d, &["chunk", "start", &uid, "--run", "R1"], "");
-    assert!(ok, "{err}");
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
     // notes come from a sibling worktree: one from the run's own is silent
     // (01M88ZGB), so the session filter below is tested on its own
     let wt = super::sibling(&d);
     let note_as = |text: &str, sess: &str| {
-        let (ok, _, err) = super::fael_env(
-            &wt,
-            &["chunk", "note", &uid, text],
-            "",
-            &[("FAEL_SESSION", sess)],
-        );
-        assert!(ok, "{err}");
+        workctx::note(&d, &uid, text, Some(sess), &wt);
     };
     let start = |session: &str| {
         let input = format!(

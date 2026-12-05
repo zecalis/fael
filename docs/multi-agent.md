@@ -32,7 +32,7 @@ for the matrix — final ledger and emitted pushes asserted, not just exit 0):
 Two wider guarantees ride on the same pinned budgets, proved elsewhere:
 
 - **resume** — `chunk start <uid>` twice returns the same run, the second
-  print short (`fael-crew/src/start.rs`).
+  print short (fael crew's `start`).
 - **concurrent handoff + cross-session** — the push dedupe key is
   `(session_id, row_id)` only: three edits in one session push a row once, a
   restart inside the session stays silent, and a second session still gets

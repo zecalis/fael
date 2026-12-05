@@ -1,4 +1,4 @@
-//! Docs name code that must still exist: every `fael/…/x.rs`, `fael-core/…/x.rs` or `fael-crew/…/x.rs`
+//! Docs name code that must still exist: every `fael/…/x.rs` or `fael-core/…/x.rs`
 //! path and every `Type::item` / `module::item` (first segment defined in this
 //! workspace) cited in a committed Markdown file. A rename that forgets the
 //! docs fails here instead of leaving a dead pointer for the next reader.
@@ -52,9 +52,7 @@ fn docs_cite_only_code_that_exists() {
         let md = std::fs::read_to_string(doc).unwrap();
         for s in spans(&md) {
             let s = s.trim_end_matches("()");
-            let path_ref = (s.starts_with("fael/")
-                || s.starts_with("fael-core/")
-                || s.starts_with("fael-crew/"))
+            let path_ref = (s.starts_with("fael/") || s.starts_with("fael-core/"))
                 && s.ends_with(".rs")
                 && !s.contains('<');
             if path_ref && !root.join(s).is_file() {

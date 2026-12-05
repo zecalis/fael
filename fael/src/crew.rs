@@ -25,8 +25,11 @@ pub(crate) const PLAN_VERBS: &[&str] = &[
 ];
 
 /// Not found: say how to get it (one line, exit 1).
-const MISSING: &str =
-    "fael: plan/chunk/board are fael crew — install it: `cargo install --path fael-crew`";
+const MISSING: &str = "fael: plan/chunk/board are fael crew, which ships apart from fael — install it from your fael crew delivery";
+
+/// The oldest `fael-crew` this fael works with (plan crew-v2 §5h: a floor, not lockstep — fael
+/// and crew version on their own). A newer crew is silent; fael only says so when crew is older.
+const CREW_FLOOR: &str = "0.123.3";
 
 /// The binary: next to this one (a `cargo install`, a test build), else on PATH.
 fn locate() -> Option<PathBuf> {
@@ -86,24 +89,24 @@ pub(crate) fn dispatch(argv: &[String]) -> Option<ExitCode> {
     Some(ExitCode::from(code))
 }
 
-/// One line when the installed `fael-crew` is not this `fael`'s version — it is built from
-/// source, so a missed rebuild (a failed release run) leaves it behind with no other sign.
+/// One line when the installed `fael-crew` is older than `CREW_FLOOR`.
 fn stale_warning(bin: &PathBuf) -> Option<String> {
     let out = Command::new(bin).arg("--version").output().ok()?;
-    mismatch(
-        env!("CARGO_PKG_VERSION"),
-        &String::from_utf8_lossy(&out.stdout),
-    )
+    below_floor(CREW_FLOOR, &String::from_utf8_lossy(&out.stdout))
 }
 
-/// `own` is fael's version, `said` the child's `--version` line (`fael-crew X.Y.Z`).
-fn mismatch(own: &str, said: &str) -> Option<String> {
+/// `said` is the child's `--version` line (`fael-crew X.Y.Z`); a version it cannot read is silent.
+fn below_floor(floor: &str, said: &str) -> Option<String> {
     let theirs = said.split_whitespace().last()?;
-    (theirs != own).then(|| {
-        format!(
-            "fael: fael-crew is {theirs}, fael is {own} — rebuild it: `cargo install --path fael-crew --locked`"
-        )
+    let (t, f) = (triple(theirs)?, triple(floor)?);
+    (t < f).then(|| {
+        format!("fael: fael-crew is {theirs}, this fael needs {floor} or newer — update it from your fael crew delivery")
     })
+}
+
+fn triple(v: &str) -> Option<(u64, u64, u64)> {
+    let mut n = v.split('.').map(|p| p.parse::<u64>().ok());
+    Some((n.next()??, n.next()??, n.next()??))
 }
 
 /// Run it: the exit code (a signal is 1) and everything it wrote to stderr.
@@ -175,7 +178,7 @@ pub(crate) fn capture(args: &[String], dir: &std::path::Path) -> Result<String, 
 
 #[cfg(test)]
 mod tests {
-    use super::{clear_client_identity, mismatch};
+    use super::{below_floor, clear_client_identity};
     use std::process::Command;
 
     /// 01M67F3X: an MCP start with CODEX_THREAD_ID=inherited-editor must not persist it.
@@ -191,27 +194,13 @@ mod tests {
     }
 
     #[test]
-    fn same_version_is_silent_and_different_names_both() {
-        assert_eq!(mismatch("0.97.1", "fael-crew 0.97.1\n"), None);
-        let w = mismatch("0.97.1", "fael-crew 0.0.1\n").unwrap();
-        assert!(w.contains("0.0.1") && w.contains("0.97.1"));
-        assert_eq!(mismatch("0.97.1", ""), None);
-    }
-
-    /// `scripts/release.sh` bumps both manifests; this fails if they drift apart.
-    #[test]
-    fn crew_manifest_version_matches_fael() {
-        let v = |p: &str| {
-            let t = std::fs::read_to_string(format!(
-                "{}/../{p}/Cargo.toml",
-                env!("CARGO_MANIFEST_DIR")
-            ))
-            .unwrap();
-            t.lines()
-                .find(|l| l.starts_with("version = "))
-                .unwrap()
-                .to_string()
-        };
-        assert_eq!(v("fael"), v("fael-crew"));
+    fn floor_is_silent_at_or_above_and_names_both_below() {
+        assert_eq!(below_floor("0.123.3", "fael-crew 0.123.3\n"), None);
+        assert_eq!(below_floor("0.123.3", "fael-crew 0.124.0\n"), None);
+        assert_eq!(below_floor("0.123.3", "fael-crew 1.0.0\n"), None);
+        let w = below_floor("0.123.3", "fael-crew 0.99.9\n").unwrap();
+        assert!(w.contains("0.99.9") && w.contains("0.123.3"));
+        assert_eq!(below_floor("0.123.3", ""), None);
+        assert_eq!(below_floor("0.123.3", "fael-crew dev\n"), None);
     }
 }
