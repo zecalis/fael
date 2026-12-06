@@ -168,7 +168,11 @@ fn run(argv: Vec<String>) -> Result<ExitCode, String> {
         }
         // bare `fael` is a probe, not an error — the usage, on stdout, exit 0
         ("", []) => {
-            println!("{}", help::usage());
+            println!(
+                "{}{}",
+                help::usage(),
+                crew::help_line(&[]).unwrap_or_default()
+            );
             Ok(ExitCode::SUCCESS)
         }
         // a real command with the wrong arity names the command and points

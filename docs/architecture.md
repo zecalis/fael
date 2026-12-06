@@ -33,7 +33,7 @@ say (why, what was rejected, what is unfinished). Memory remembers; fael closes 
 
 **Core and fael crew.** Core (public): add, find, close, bump, claim, doctor, stats, hooks, MCP —
 boring-reliable, no daemon, never blocks an edit. **fael crew** is the owner's layer: plans cut
-into chunks (`fael plan|chunk|board`, hidden from default help, plan `cli-tiers`), the board app,
+into chunks (`fael plan|chunk|board`, named in default help only once `fael-crew` is installed, plan `cli-tiers`), the board app,
 and the lead and content skills; each chunk's brief, area (dev or marketing), size, model hint and
 state live in the SQLite store, and an agent starts, waits on the owner and finishes a chunk
 through `fael chunk start|wait|done`. Core never depends on fael crew and never reads crew.db: hooks and stats read only the fael-owned work.json/runs.jsonl contracts (plan crew-v2 §5a/5b). fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store (crew.db). The fael crew code is the `fael-crew` workspace crate (it links no other workspace crate — the ledger comes only through `FAEL_BIN`) and ships a `fael-crew` binary: `fael plan|chunk|board|sweep|run` exec it with the

@@ -89,17 +89,16 @@ pub(crate) fn dispatch(argv: &[String]) -> Option<ExitCode> {
     Some(ExitCode::from(code))
 }
 
-/// `fael --help --all` with no command named: one line naming the fael crew verbs, only when
-/// `fael-crew` is installed — without it they cannot run, so help stays core-only, and default
-/// help never shows them (plan `cli-tiers`). An agent reading help alone took `claim <chunk uid>`
-/// for a chunk start (opencode, 2026-12-06).
+/// `fael --help` (with or without `--all`) and no command named: one line naming the fael crew
+/// verbs, only when `fael-crew` is installed — without it they cannot run, so help stays
+/// core-only (owner 2026-12-06, relaxing plan `cli-tiers`). A command's own help never shows it.
+/// An agent reading help alone took `claim <chunk uid>` for a chunk start (opencode, 2026-12-06).
 pub(crate) fn help_line(argv: &[String]) -> Option<String> {
-    let words: Vec<&String> = argv.iter().take_while(|x| *x != "--").collect();
-    let all = words.iter().any(|x| *x == "--all");
-    let named = words
+    let named = argv
         .iter()
+        .take_while(|x| *x != "--")
         .any(|a| !a.starts_with('-') && a.as_str() != "help");
-    if !all || named {
+    if named {
         return None;
     }
     locate()?;
