@@ -30,6 +30,8 @@ pub(crate) enum At {
     Search,
     /// A `ReportFindings` call (`review.rs`).
     Review,
+    /// The user's prompt (`prompt.rs`).
+    Prompt,
 }
 
 impl At {
@@ -39,7 +41,7 @@ impl At {
         match self {
             At::Edit => Some("edit"),
             At::ShellEdit => Some(SHELL_EDIT),
-            At::SessionStart | At::Search | At::Review => None,
+            At::SessionStart | At::Search | At::Review | At::Prompt => None,
         }
     }
 }
@@ -158,6 +160,13 @@ pub(crate) fn policy(k: &Kind) -> Policy {
             ..card(SayKind::BriefDrift, Key, Some("fael chunk show"), EDIT)
         },
         Kind::Retired { .. } => card(SayKind::Retired, Key, Some("fael add decision"), PUSH),
+        // each prompt is its own event: a crew command typed twice is handed back twice
+        Kind::CrewCommand { .. } => card(
+            SayKind::CrewCommand,
+            Event,
+            Some("run it: `fael chunk "),
+            &[At::Prompt],
+        ),
         // a session-start warning, or a stashed risk at a push
         Kind::Notice => Policy {
             cut: Cut::First(0),

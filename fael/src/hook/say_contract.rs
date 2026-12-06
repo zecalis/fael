@@ -93,6 +93,12 @@ pub(super) fn all() -> Vec<Line> {
             Kind::ChunkBrief { uid: "01C".into() },
             "fael: this worktree runs chunk 01C \"t\" — its brief and hand-offs: fael chunk show 01C\n",
         ),
+        line(
+            Kind::CrewCommand {
+                verb: "start".into(),
+            },
+            "fael: `chunk start 01C` is a fael crew command — run it: `fael chunk start 01C`\n",
+        ),
     ]
 }
 
@@ -112,6 +118,7 @@ pub(super) fn slot(k: &Kind) -> usize {
         Kind::BriefDrift { .. } => 11,
         Kind::Retired { .. } => 12,
         Kind::ChunkBrief { .. } => 13,
+        Kind::CrewCommand { .. } => 14,
     }
 }
 

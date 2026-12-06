@@ -130,6 +130,9 @@ pub(crate) enum Kind {
     Checkpoint { key: String },
     /// A note said in its last session (`spent_notes`): file it as a decision, or let it go.
     Retired { id: String },
+    /// The user's prompt was a `chunk <verb> …` command and fael crew is installed:
+    /// hand it back as the `fael chunk …` call to run. `verb` is the chunk verb.
+    CrewCommand { verb: String },
     /// A line fael raises on its own: a stashed risk or capture reject, a
     /// session-start rule or warning.
     Notice,
@@ -164,7 +167,7 @@ impl Kind {
             Kind::Retired { id } => vec![format!("~retired:{id}")],
             Kind::Brief { keys } => keys.clone(),
             Kind::ChunkBrief { uid } => vec![format!("~start:chunk:{uid}")],
-            Kind::Notice => vec![],
+            Kind::Notice | Kind::CrewCommand { .. } => vec![],
         }
     }
 }
@@ -205,6 +208,7 @@ impl Kind {
             Kind::Checkpoint { key } | Kind::BriefDrift { key } => vec![key.clone()],
             Kind::Retired { id } => vec![id.clone()],
             Kind::ChunkBrief { uid } => vec![uid.clone()],
+            Kind::CrewCommand { verb } => vec![verb.clone()],
             Kind::Brief { .. } | Kind::Fixed | Kind::Notice => vec![],
         }
     }

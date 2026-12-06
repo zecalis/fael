@@ -32,7 +32,7 @@ const MISSING: &str = "fael: plan/chunk/board are fael crew, which ships apart f
 const CREW_FLOOR: &str = "0.123.3";
 
 /// The binary: next to this one (a `cargo install`, a test build), else on PATH.
-fn locate() -> Option<PathBuf> {
+pub(crate) fn locate() -> Option<PathBuf> {
     let name = format!("fael-crew{}", std::env::consts::EXE_SUFFIX);
     let beside = std::env::current_exe()
         .ok()

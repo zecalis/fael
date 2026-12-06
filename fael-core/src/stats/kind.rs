@@ -53,6 +53,9 @@ pub enum SayKind {
     /// Session start's pointer to the chunk run this worktree holds. Split from
     /// `Brief`: it names no row id, so no row rate could ever score it.
     ChunkBrief,
+    /// The prompt hook: the user's prompt was a `chunk <verb> …` command and fael crew is
+    /// installed — one line hands it back as `fael chunk …` to run.
+    CrewCommand,
 }
 
 /// What an entry of a kind must be followed by, in the same session, to count
@@ -83,7 +86,7 @@ pub enum Earned {
 
 impl SayKind {
     /// Every kind, in `fael stats` order (`buckets` adds `note` after `row`).
-    pub const ALL: [SayKind; 19] = [
+    pub const ALL: [SayKind; 20] = [
         SayKind::Row,
         SayKind::Brief,
         SayKind::Ask,
@@ -103,6 +106,7 @@ impl SayKind {
         SayKind::BriefDrift,
         SayKind::Retired,
         SayKind::ChunkBrief,
+        SayKind::CrewCommand,
     ];
 
     /// The name on the wire.
@@ -127,6 +131,7 @@ impl SayKind {
             SayKind::BriefDrift => "briefdrift",
             SayKind::Retired => "retired",
             SayKind::ChunkBrief => "chunkbrief",
+            SayKind::CrewCommand => "crewcmd",
         }
     }
 
@@ -162,7 +167,8 @@ impl SayKind {
                 Earned::ChunkNote
             }
             // it offers `fael chunk show`: any accepted chunk call after it
-            SayKind::ChunkBrief => Earned::ChunkCall,
+            // it hands back `fael chunk …`: any accepted chunk call after it
+            SayKind::ChunkBrief | SayKind::CrewCommand => Earned::ChunkCall,
             SayKind::Pointer => Earned::Pulled,
             SayKind::Bodies => Earned::PulledId,
         }
@@ -204,6 +210,7 @@ mod tests {
             SayKind::BriefDrift => 16,
             SayKind::Retired => 17,
             SayKind::ChunkBrief => 18,
+            SayKind::CrewCommand => 19,
         }
     }
 
@@ -247,7 +254,8 @@ mod tests {
                 "held",
                 "briefdrift",
                 "retired",
-                "chunkbrief"
+                "chunkbrief",
+                "crewcmd"
             ]
         );
     }
