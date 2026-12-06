@@ -105,7 +105,8 @@ fn run(argv: Vec<String>) -> Result<ExitCode, String> {
     // stdout, exit 0; with a command it shows only that command's section
     // after `--` it is text, not a flag: `fael add note --files a.rs -- -h`
     if help::is_request(&argv) {
-        println!("{}", help::for_argv(&argv));
+        let crew = crew::help_line(&argv).unwrap_or_default();
+        println!("{}{crew}", help::for_argv(&argv));
         return Ok(ExitCode::SUCCESS);
     }
     let a = Args::parse(argv)?;

@@ -159,3 +159,46 @@ fn close_names_the_repo_that_owns_the_id() {
     assert!(ok, "{out}{err}");
     assert!(!out.contains("closed:"), "{out}");
 }
+
+/// A chunk uid passed to `claim` names `chunk start`, even on a detached HEAD: the branch
+/// check used to answer first and sent an agent to `git switch -c` and claim again
+/// (opencode, 2026-12-06). An id that is a ledger row stays a claim.
+#[test]
+fn claim_of_a_chunk_uid_names_chunk_start() {
+    let d = repo();
+    let uid = "01M94DR6WFV4X8ZA3H0GJEQ7J2";
+    let journal = d.join(".git/fael");
+    std::fs::create_dir_all(&journal).unwrap();
+    let chunks = format!(
+        r#"{{"v":1,"updated":"","chunks":[{{"uid":"{uid}","title":"c1","plan":"p","plan_title":"P","brief":"b","scope":[]}}]}}"#
+    );
+    std::fs::write(journal.join("chunks.json"), chunks).unwrap();
+    std::fs::write(d.join("src/a.rs"), "//\n").unwrap();
+    for args in [
+        &["add", "-A"][..],
+        &["commit", "-qm", "init"],
+        &["switch", "-q", "--detach"],
+    ] {
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(&d)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    let (ok, out, err) = fael(&d, &["claim", uid]);
+    assert!(!ok, "{out}");
+    assert!(
+        err.contains("is a chunk, not an issue")
+            && err.contains(&format!("fael chunk start {uid}")),
+        "{err}"
+    );
+    assert!(!err.contains("git switch -c"), "{err}");
+    let (_, _, err) = fael(&d, &["find", uid, "--json"]);
+    assert!(
+        err.contains(&format!("`fael chunk start {uid}` starts it")),
+        "{err}"
+    );
+}

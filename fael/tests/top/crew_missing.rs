@@ -82,7 +82,32 @@ fn crew_verbs_say_crew_ships_apart_and_core_verbs_still_work() {
     // lives in fael-crew now, fael keeps only the missing-binary line)
     let (ok, _, err) = run(&bin, &work, &["chunk", "--help"]);
     assert!(!ok && err.contains("ships apart from fael"), "{err}");
-    // help for the core still prints without crew
+    // help for the core still prints without crew, and `--help --all` names no crew verbs
     let (ok, out, _) = run(&bin, &work, &["--help"]);
     assert!(ok && out.contains("fael add"), "{out}");
+    let (ok, out, _) = run(&bin, &work, &["--help", "--all"]);
+    assert!(ok && !out.contains("fael crew"), "{out}");
+}
+
+/// With `fael-crew` beside fael, `fael --help --all` adds one line naming the crew verbs and
+/// `chunk start` (an agent reading help alone took `claim` for it, opencode 2026-12-06);
+/// default help and a command's own help stay core-only.
+#[test]
+fn help_all_names_crew_verbs_only_when_crew_is_installed() {
+    let (bin, work) = bare_fael();
+    let crew = bin.with_file_name(format!("fael-crew{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(&crew, "#!/bin/sh\necho fael-crew 9.9.9\n").unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&crew, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (ok, out, err) = run(&bin, &work, &["--help", "--all"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("fael crew (fael-crew installed): plan · chunk · board · sweep · run")
+            && out.contains("`fael chunk start <uid>` starts a chunk"),
+        "{out}"
+    );
+    for argv in [&["--help"][..], &["find", "--help", "--all"]] {
+        let (ok, out, err) = run(&bin, &work, argv);
+        assert!(ok && !out.contains("fael crew"), "{argv:?}: {out}{err}");
+    }
 }
