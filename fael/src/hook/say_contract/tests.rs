@@ -227,7 +227,8 @@ fn said_names_each_line_said_and_and_keeps_both_sides() {
             "checkpoint",
             "briefdrift",
             "retired",
-            "chunkbrief"
+            "chunkbrief",
+            "crewcmd"
         ]
     );
 }
