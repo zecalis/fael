@@ -90,9 +90,23 @@ fn me(r: &Repo) -> Result<(core::Stamp, String), String> {
 
 pub(crate) fn claim(r: &Repo, id: &str, force: bool) -> Result<Claimed, String> {
     let _lock = exclusive(r)?;
-    let (stamp, branch) = me(r)?;
     let log = read(r);
+    not_a_chunk(r, &log, id)?;
+    let (stamp, branch) = me(r)?;
     take(r, &log, &stamp, &branch, id, force)
+}
+
+/// A chunk uid (fael-owned `chunks.json`/`work.json`, no ledger row by that id) is
+/// rejected before the branch check: that check's "git switch -c" sent an agent to
+/// cut a branch and claim again, when `fael chunk start` was the command
+/// (opencode, 2026-12-06).
+fn not_a_chunk(r: &Repo, log: &core::Log, id: &str) -> Result<(), String> {
+    if core::resolve_row(log, id).is_ok() || !core::chunks_file::is_chunk(r.work_dir(), id) {
+        return Ok(());
+    }
+    Err(format!(
+        "rejected: {id} is a chunk, not an issue — claim takes an open issue; `fael chunk start {id}` starts the chunk"
+    ))
 }
 
 /// The best issue to work on next, claimed in the same step: open, not waiting,

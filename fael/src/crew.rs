@@ -89,6 +89,25 @@ pub(crate) fn dispatch(argv: &[String]) -> Option<ExitCode> {
     Some(ExitCode::from(code))
 }
 
+/// `fael --help` (with or without `--all`) and no command named: one line naming the fael crew
+/// verbs, only when `fael-crew` is installed — without it they cannot run, so help stays
+/// core-only (owner 2026-12-06, relaxing plan `cli-tiers`). A command's own help never shows it.
+/// An agent reading help alone took `claim <chunk uid>` for a chunk start (opencode, 2026-12-06).
+pub(crate) fn help_line(argv: &[String]) -> Option<String> {
+    let named = argv
+        .iter()
+        .take_while(|x| *x != "--")
+        .any(|a| !a.starts_with('-') && a.as_str() != "help");
+    if named {
+        return None;
+    }
+    locate()?;
+    Some(format!(
+        "\nfael crew (fael-crew installed): {} — `fael chunk start <uid>` starts a chunk; 'fael <verb> --help' for each.",
+        VERBS.join(" · ")
+    ))
+}
+
 /// One line when the installed `fael-crew` is older than `CREW_FLOOR`.
 fn stale_warning(bin: &PathBuf) -> Option<String> {
     let out = Command::new(bin).arg("--version").output().ok()?;

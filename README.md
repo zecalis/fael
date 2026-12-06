@@ -107,7 +107,7 @@ Definitions: [docs/stats.md](docs/stats.md).
 
 ## fael crew, the owner's layer
 
-Everything above is core and needs no plan; core never depends on crew. fael crew (`fael plan|chunk|board`, hidden from default help) is the owner's layer for several agents sharing the work. When one person runs five agents toward one goal, the second
+Everything above is core and needs no plan; core never depends on crew. fael crew (`fael plan|chunk|board`, named in default help only once fael crew is installed) is the owner's layer for several agents sharing the work. When one person runs five agents toward one goal, the second
 door opens: `fael plan new` cuts the work into chunks, `fael chunk start` hands one to an agent
 with its brief and the open rows on its files, `fael chunk done` takes the hand-off back. Chunks
 read in the terminal (`fael board --plan <plan>`, `fael plan export <plan>`) and in the board

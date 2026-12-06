@@ -50,7 +50,8 @@ fn per_command_help_and_short_errors() {
     }
     // the default help lists the 7 core commands plus the unguided GAP
     // (next/keys/compact/intake stay shown — owner 2026-10-19) and the --all
-    // line; crew verbs live in fael-crew now (crate-cut), not even under --all
+    // line; crew verbs live in fael-crew now (crate-cut): one line names them only when
+    // fael-crew is installed (crew_missing.rs pins both sides)
     for args in [&["--help"][..], &["-h"][..], &["help"][..], &[][..]] {
         let (ok, out, err) = fael(&d, args);
         assert!(ok, "{args:?} {err}");

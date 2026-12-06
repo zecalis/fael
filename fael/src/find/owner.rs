@@ -24,7 +24,7 @@ pub(crate) fn chunk_elsewhere(r: &Repo, tok: &str) -> Option<PathBuf> {
 pub(crate) fn owner(r: &Repo, tok: &str) -> Option<String> {
     if is_chunk(r, tok) {
         return Some(format!(
-            "{tok} is a chunk here — `fael chunk show {tok}` reads it"
+            "{tok} is a chunk here — `fael chunk show {tok}` reads it, `fael chunk start {tok}` starts it"
         ));
     }
     // one hit is the row (ULIDs never collide); two holders of a prefix stay
