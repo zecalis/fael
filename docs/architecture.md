@@ -10,7 +10,7 @@
 > when code and this page disagree, fix one of them in the same commit.
 
 fael is the lifecycle ledger for agent work (§0). It lives **inside the clone** (`.git/fael/`): every agent (Claude Code, Codex, OpenCode, a chat
-host speaking MCP, …) and every worktree on one machine reads and writes the same log, and there is no server. Across machines the log moves by `fael sync` over the git remote (`refs/fael/*`, no server, never on code branches; free for dev teams) or by hand with `fael import`. Committing `.fael/log` into git was dropped (scattered diffs, heavy merges with many agents); hosted sync and a non-dev web app are a separate paid service, and this binary adds no daemon (decision 01M8YBBB).
+host speaking MCP, …) and every worktree on one machine reads and writes the same log, and there is no server. Across machines the log moves by `fael sync` over the git remote (`refs/fael/*`, no server, never on code branches; free for dev teams) or by hand with `fael import`. Committing `.fael/log` into git was dropped (scattered diffs, heavy merges with many agents); hosted sync and a non-dev web app are a separate paid service, and this binary adds no daemon (key product:crew-headless).
 
 Three ideas carry the whole design:
 
@@ -50,7 +50,7 @@ bug, cuts noise, removes code, strengthens lifecycle or stats, or brings work in
 from the team's other systems (intake, decision 01M5ABTD). The owner's
 window is a separate SwiftUI app reading `fael board --json`: it watches, notifies, and starts
 an agent only on the owner's click or from a queue of chunks the owner approved (dev chunks:
-the owner, one per session; the project's lead (part of fael crew, decision 01M4SQ9B) only for multi-chunk work that needs a shared contract, after the owner approves its set, decision 01M5FMHQZ); the planner
+the owner, one per session; the project's lead (part of fael crew, decision 01M4SQ9B) only for multi-chunk work that needs a shared contract, after the owner approves its set, key lead:default-off); the planner
 agent applies merge / split / pair itself, and every git merge is the owner's. `fael stats` still shows what fael handed over and what
 followed (capture → acted → outcome), never the counterfactual, so claims about value say
 only that.
@@ -86,7 +86,7 @@ A change must never:
   from the base (or resumes the recorded seat). The one live-seat refusal stays,
   always with `--force --because`.
 
-**Intake** (plans `fael-intake`, `ledger-intake`; decisions 01M4V3AD, 01M4TNGS, 01M5D68M9). Fael reaches
+**Intake** (plans `fael-intake`, `ledger-intake`; key fael-intake:protocol, decision 01M4TNGS, 01M5D68M9). Fael reaches
 the outside world only through an app's adapter — never a user or a user's channel (Facebook, LINE,
 email, a support desk): every channel goes channel → the app (which holds the customer's data, the
 draft and the send button) → its adapter → fael, so a new channel is work in the app. The app commits
@@ -137,7 +137,7 @@ fael crew (plans, chunks, board, sweep, the `crew.db` schema and writes — the 
 separate product in its own repo, outside this workspace. It reaches the ledger's own binary only through
 `FAEL_BIN` and its public contracts. A change a user of core needs with no plan goes in `fael-core` or
 `fael`; a change that writes plan or chunk state is fael crew's, not this repo's.
-Free fael is one machine, many agents and worktrees; git sync (decision 01M8YBBB, restoring the transport
+Free fael is one machine, many agents and worktrees; git sync (key product:crew-headless, restoring the transport
 cut in #432) carries the same rows between clones over the git remote (`refs/fael/*`, no server), never
 a second row format. `fael sync` is adapter-side transport, not storage: it reads the journal through
 core and carries it in `refs/fael/<repo-id>/<writer>` ([sync-format.md](sync-format.md)).

@@ -102,7 +102,7 @@ cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc 
 
 ### New flags and commands
 
-A new flag or command ships with three things (decision 01M7T732):
+A new flag or command ships with three things (key product:cli-tiers):
 
 1. the issue id it fixes,
 2. the friction it cuts (`fael stats` `friction.by_command` — rejects, help reads, find-repeats where it happened),
