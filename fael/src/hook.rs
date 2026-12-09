@@ -93,6 +93,7 @@ pub(crate) use held::{
     start_text as held_start,
 };
 pub(crate) use held_own::text as held_own_notes;
+pub(crate) use lifecycle::bump_gate;
 pub(crate) use protocol::cmd;
 pub(crate) use usage::{aggregate, local_tz_offset_min, record_found, stats};
 pub(crate) use usage_load::load;

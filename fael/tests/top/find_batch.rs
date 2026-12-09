@@ -107,7 +107,7 @@ fn batch_reads_preserve_lifecycle_state_after_file_changes_and_verification() {
     assert!(ok && batch.contains("(dormant)"), "{batch}{err}");
     assert!(batch.contains("second headline →"), "{batch}");
     // A checked row becomes current under the same id in the next process.
-    let (ok, _, err) = fael(&d, &["bump", &a]);
+    let (ok, _, err) = fael(&d, &["bump", &a, "--why", "still holds: checked"]);
     assert!(ok, "{err}");
     let (ok, batch, err) = fael(&d, &["find", &a, &b]);
     assert!(ok && !batch.contains("(dormant)"), "{batch}{err}");

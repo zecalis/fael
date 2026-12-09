@@ -35,6 +35,7 @@ fn bump_inner(a: &Value, r: &Repo) -> Result<(String, Vec<String>), String> {
     }
     let log = read(r);
     let id = need(a, "id")?;
+    crate::hook::bump_gate(r, &log, &id, s(a, "why").as_deref())?;
     let routing = false;
     let (fh, note) = crate::filehash::for_bump(&r.root, &log, &id, routing)?;
     let stamp = crate::session::retire_stamp(r, &log, &id);

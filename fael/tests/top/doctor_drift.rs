@@ -1,6 +1,6 @@
 //! doctor [Drifted] through the real binary: an open row whose file took 10+
 //! commits after it was written is listed; a row on an untouched file is not,
-//! and a bare `fael bump` restarts the count.
+//! and a bump with its evidence restarts the count.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -80,15 +80,60 @@ fn doctor_lists_rows_whose_files_moved_on() {
             && !out.contains("b holds"),
         "{out}"
     );
-    // checked and still true: a bare bump restarts the count on the same id
+    // checked and still true: a bump with its evidence restarts the count on the same id
     // (past the last commit's second — drift counts commits at or after it)
     // its one file changed unjudged: dormant (decision 01M5528X), found by --all
     let (_, out) = fael(&d, &["find", "a holds", "--json", "--all"]);
     let row: serde_json::Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
     let id = row["id"].as_str().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    let (ok, out) = fael(&d, &["bump", id]);
+    let (ok, out) = fael(&d, &["bump", id, "--why", "still holds: src/a.rs"]);
     assert!(ok && out.starts_with(id), "{out}");
     let (_, out) = fael(&d, &["doctor"]);
     assert!(!out.contains("[Drifted]"), "{out}");
+}
+
+/// [Owner dormant]: a `from: user` decision whose every file changed unjudged is handed
+/// back with its verdicts; an agent's own dormant decision is not; a judged one leaves.
+#[test]
+fn doctor_hands_back_the_users_dormant_decisions() {
+    let d = repo();
+    std::fs::write(d.join("src/u.rs"), "// v1\n").unwrap();
+    std::fs::write(d.join("src/g.rs"), "// v1\n").unwrap();
+    let add = |text: &str, file: &str, from: &[&str]| {
+        let mut a = vec!["add", "decision", text, "--files", file, "--title", text];
+        a.extend_from_slice(from);
+        let (ok, out) = fael(&d, &a);
+        assert!(ok, "{out}");
+        out.split_whitespace().next().unwrap().to_string()
+    };
+    let user = add("user rule", "src/u.rs", &["--from", "user", "--key", "t:u"]);
+    add("agent rule", "src/g.rs", &["--key", "t:g"]);
+    let (_, out) = fael(&d, &["doctor"]);
+    assert!(
+        !out.contains("[Owner dormant]"),
+        "nothing changed yet: {out}"
+    );
+
+    std::fs::write(d.join("src/u.rs"), "// v2\n").unwrap();
+    std::fs::write(d.join("src/g.rs"), "// v2\n").unwrap();
+    let (_, out) = fael(&d, &["doctor"]);
+    let line = out
+        .lines()
+        .find(|l| l.contains("[Owner dormant]"))
+        .unwrap_or_else(|| panic!("{out}"));
+    assert!(
+        line.contains("1 decision(s)") && line.contains("\"user rule\""),
+        "{line}"
+    );
+    assert!(
+        !line.contains("agent rule"),
+        "an agent's own row may lapse: {line}"
+    );
+    assert!(line.contains("--from user --supersedes <id>"), "{line}");
+
+    let (ok, out) = fael(&d, &["bump", &user, "--why", "user: still holds"]);
+    assert!(ok, "{out}");
+    let (_, out) = fael(&d, &["doctor"]);
+    assert!(!out.contains("[Owner dormant]"), "judged: {out}");
 }

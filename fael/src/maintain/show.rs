@@ -61,6 +61,7 @@ fn class(p: &core::Problem) -> Class {
         | K::NotEnglish
         | K::Drifted
         | K::Unstamped
+        | K::OwnerDormant
         | K::Secret => Class::Decide,
     }
 }
@@ -150,6 +151,7 @@ pub(super) fn kind_label(k: &core::ProblemKind) -> String {
     match k {
         K::ShippedMaybe => "Shipped?".into(),
         K::ShippedKept => "Shipped kept".into(),
+        K::OwnerDormant => "Owner dormant".into(),
         _ => format!("{k:?}"),
     }
 }

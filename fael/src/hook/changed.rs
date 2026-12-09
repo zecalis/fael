@@ -371,7 +371,7 @@ fn changed_hint(log: &core::Log, rows: &[(&core::Row, String)]) -> String {
     };
     let user = user_note(rows.iter().map(|(r, _)| *r));
     format!(
-        "fael: {} — still true? `fael bump {s}` · wrong now? re-file with `--supersedes {s}` · done? `fael close {s} \"now in <file>\"`{user}",
+        "fael: {} — still true? `fael bump {s} --why \"still holds: <what>\"` · wrong now? re-file with `--supersedes {s}` · done? `fael close {s} \"now in <file>\"`{user}",
         said.join(" · ")
     )
 }

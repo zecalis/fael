@@ -25,16 +25,61 @@ pub(crate) fn marked(r: &crate::Repo) -> (core::Log, HashSet<String>) {
 /// Some stamped file changed and the row is not dormant (not every one did). An issue
 /// keeps its own edit ask and a claimed row is work in progress — never held.
 fn is_held(w: &core::Row, r: &crate::Repo, al: &core::Aliases, blobs: &mut Blobs) -> bool {
-    w.kind != "issue"
-        && w.held().is_none()
-        && w.file_hashes().is_some_and(|fh| {
-            fh.iter().any(|(f, v)| {
-                let (Some(want), Some(target)) = (v.as_str(), resolve(al, &r.root, f)) else {
-                    return false;
-                };
-                file_verdict(want, &target, &r.root, blobs, STAMP_MAX_BYTES) == Some(true)
-            })
+    !changed_files(w, r, al, blobs).is_empty()
+}
+
+/// The stamped files of `w` that differ from disk now (through renames): empty for an
+/// issue, a claimed row, a row with no stamp, or one whose files all still match.
+fn changed_files(
+    w: &core::Row,
+    r: &crate::Repo,
+    al: &core::Aliases,
+    blobs: &mut Blobs,
+) -> Vec<String> {
+    if w.kind == "issue" || w.held().is_some() {
+        return vec![];
+    }
+    let Some(fh) = w.file_hashes() else {
+        return vec![];
+    };
+    fh.iter()
+        .filter(|(f, v)| {
+            let (Some(want), Some(target)) = (v.as_str(), resolve(al, &r.root, f)) else {
+                return false;
+            };
+            file_verdict(want, &target, &r.root, blobs, STAMP_MAX_BYTES) == Some(true)
         })
+        .map(|(f, _)| f.clone())
+        .collect()
+}
+
+/// A bare bump on a row whose stamped files changed is the still-true verdict on a held
+/// or dormant row (decision 01M6BN5T: gate judgments, reject once with the whole retry).
+/// The verdict must say what still holds (`--why`), so a later reader sees evidence, not
+/// a bare restamp: in vela, colony and fael 82–96% of the asks ended in a bare bump.
+/// fael checks only that the answer is there, never whether it is right.
+pub(crate) fn bump_gate(
+    r: &crate::Repo,
+    log: &core::Log,
+    id: &str,
+    why: Option<&str>,
+) -> Result<(), String> {
+    if why.is_some_and(|w| !w.trim().is_empty()) {
+        return Ok(());
+    }
+    let Ok(row) = core::resolve_row(log, id) else {
+        return Ok(()); // the bump itself reports a bad id
+    };
+    let al = crate::aliases::load(r, log, false);
+    let changed = changed_files(row, r, &al, &mut Blobs::new());
+    let Some(f) = changed.first() else {
+        return Ok(());
+    };
+    let s = core::abbrev(log).short(&row.id).to_string();
+    Err(format!(
+        "rejected: nothing written — a bump on a {} whose files changed is the still-true verdict and names no evidence — try `fael bump {s} --why \"still holds: {f} <what in it says so>\"` (an unrelated edit: --why \"unrelated edit\")",
+        row.kind
+    ))
 }
 
 /// The panel `fael stats` leads with: one line per kind, `decisions: live 4 · held 1 ·

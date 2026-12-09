@@ -10,6 +10,7 @@ mod hooks_seen;
 mod merged;
 mod noverdict;
 mod orphan;
+mod owner_dormant;
 mod phantom;
 mod removed;
 mod rows;
@@ -103,6 +104,8 @@ pub fn doctor(a: &Args) -> Result<ExitCode, String> {
     let al = crate::aliases::load(&r, &log, true);
     rep.problems
         .extend(rows::open_row_notes(&log, &r.root, &al, &r.cfg, false));
+    // the user's decisions that lapsed unjudged: back to the user, never closed here
+    rep.problems.extend(owner_dormant::problem(&r, &log));
     // `--fix` also applies the mechanical closes the report carries
     // (confirmed `[Shipped]` notes, stuck `[Superseded]` chains, `[Gone]`
     // rows) — the adapter half (core never runs `gh`, so it can never take

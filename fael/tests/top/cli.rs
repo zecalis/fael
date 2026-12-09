@@ -195,7 +195,7 @@ fn add_find_close_round_trip() {
     let (_, out, _) = fael(&d, &["find", "about old.rs", "--all"]);
     let id = out.split(['[', ']']).nth(1).unwrap().to_string();
     assert!(out.contains("(dormant)"), "{out}");
-    assert!(fael(&d, &["bump", &id]).0);
+    assert!(fael(&d, &["bump", &id, "--why", "still holds: old.rs"]).0);
     let (_, out, _) = fael(&d, &["kickoff"]);
     let at = |t: &str| out.find(t).unwrap_or_else(|| panic!("{t} missing: {out}"));
     assert!(

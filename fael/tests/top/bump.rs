@@ -188,3 +188,55 @@ fn find_by_short_id_looks_past_a_bump_event_sharing_the_prefix() {
     let text = r["result"]["content"][0]["text"].as_str().unwrap();
     assert!(text.contains("pull me"), "{text}");
 }
+
+/// A bump on a decision whose stamped file changed is the still-true verdict: bare, it
+/// writes nothing and hands back the retry with `--why`; with `--why` it saves and the
+/// answer rides the bump event. A row whose files still match bumps bare.
+#[test]
+fn a_still_true_verdict_needs_its_evidence() {
+    let d = repo();
+    std::fs::write(d.join("src/a.rs"), "// v1\n").unwrap();
+    let (ok, out, err) = fael(
+        &d,
+        &[
+            "add", "decision", "keep a", "--files", "src/a.rs", "--key", "t:a", "--title", "keep a",
+        ],
+    );
+    assert!(ok, "{err}");
+    let id = out.split_whitespace().next().unwrap().to_string();
+
+    // unchanged: no verdict to give, a bare bump saves
+    let (ok, _, err) = fael(&d, &["bump", &id]);
+    assert!(ok, "unchanged file must bump bare: {err}");
+
+    std::fs::write(d.join("src/a.rs"), "// v2\n").unwrap();
+    let (ok, out, err) = fael(&d, &["bump", &id]);
+    let all = format!("{out}{err}");
+    assert!(!ok, "a bare verdict must be rejected: {all}");
+    assert!(all.contains("nothing written"), "{all}");
+    assert!(
+        all.contains("--why \"still holds: src/a.rs"),
+        "the retry is whole: {all}"
+    );
+
+    let (ok, _, err) = fael(&d, &["bump", &id, "--why", "still holds: src/a.rs keeps a"]);
+    assert!(ok, "{err}");
+    let (_, out, _) = fael(&d, &["find", &id]);
+    assert!(!out.is_empty());
+    // restamped: the next bare bump has no changed file to judge
+    let (ok, _, err) = fael(&d, &["bump", &id]);
+    assert!(ok, "after the restamp a bare bump saves: {err}");
+}
+
+/// An issue keeps its own edit ask: its bump is never a still-true verdict.
+#[test]
+fn an_issue_bumps_bare_after_its_file_changed() {
+    let d = repo();
+    std::fs::write(d.join("src/b.rs"), "// v1\n").unwrap();
+    let (ok, out, err) = fael(&d, &["add", "issue", "b breaks", "--files", "src/b.rs"]);
+    assert!(ok, "{err}");
+    let id = out.split_whitespace().next().unwrap().to_string();
+    std::fs::write(d.join("src/b.rs"), "// v2\n").unwrap();
+    let (ok, _, err) = fael(&d, &["bump", &id]);
+    assert!(ok, "{err}");
+}
