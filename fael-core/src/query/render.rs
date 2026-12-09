@@ -1,3 +1,4 @@
+use super::fold::{Folds, fold, folded};
 use super::row_json::close_notes;
 use super::{closed, followers, reverted, successors, superseded};
 use crate::{Log, Row};
@@ -156,6 +157,12 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
     let ab = abbrev(log);
     let (closed, successors, followers) = (closed(log), successors(log), followers(log));
     let restored = restored(log);
+    // a list (never a body pull by id) folds each superseded row into its listed successor
+    let folds = if full {
+        Folds::default()
+    } else {
+        fold(rows, &successors)
+    };
     let day = super::revisit::today();
     let notes = if full {
         close_notes(log)
@@ -166,29 +173,16 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
     let mut used = 0;
     let mut cut_budget = false;
     // a shown title that hides part of its body — the agent is told how to read it
-    let mut hidden = false;
+    let (mut hidden, mut skipped) = (false, 0);
     for (i, r) in rows.iter().enumerate() {
+        if folds.hidden.contains(r.id.as_str()) {
+            skipped += 1;
+            continue;
+        }
         let id = ab.short(&r.id);
-        // a closed row a later one supersedes (a repeat) still names that row
-        let mark = if let Some(next) = successors.get(r.id.as_str()) {
-            let closed = if closed.contains(r.id.as_str()) {
-                "closed, "
-            } else {
-                ""
-            };
-            &format!(" ({closed}superseded → {})", ab.short(next))
-        } else if closed.contains(r.id.as_str()) {
-            " (closed)"
-        } else if restored.contains(r.id.as_str()) {
-            " (restored)"
-        } else if log.retired.contains(&r.id) {
-            " (retired)"
-        } else if log.dormant.contains(&r.id) {
-            " (dormant)"
-        } else {
-            ""
-        };
+        let mark = &state_mark(log, r, &closed, &successors, &restored, &ab);
         let mark = &followed_by(mark, followers.get(r.id.as_str()), &ab);
+        let mark = &folded(mark, folds.heads.get(r.id.as_str()), &ab);
         let key = r.key.as_ref().map(|k| format!(" #{k}")).unwrap_or_default();
         // `(from user, urgent 1, to: ploy, waiting: mdl lands, held @feat/x)` — whichever are set
         let route = [
@@ -250,13 +244,44 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
             out.push_str(&cut_line(rest, (c.next)(c.offset + rows.len())));
         }
     }
-    cut.iter().for_each(|c| total_header(&mut out, c.total));
+    cut.iter()
+        .for_each(|c| total_header(&mut out, c.total, skipped));
     if hidden {
         out.push_str(
             "bodies: fael find <id> (MCP: find id=<id>) · every body: --full (MCP: full=true)\n",
         );
     }
     out
+}
+
+/// The state a list line names: superseded (naming its successor — a closed row a later one
+/// supersedes, a repeat, still names that row), closed, restored, retired or dormant.
+fn state_mark(
+    log: &Log,
+    r: &Row,
+    closed: &HashSet<&str>,
+    successors: &HashMap<&str, &str>,
+    restored: &HashSet<&str>,
+    ab: &Abbrev,
+) -> String {
+    if let Some(next) = successors.get(r.id.as_str()) {
+        let closed = if closed.contains(r.id.as_str()) {
+            "closed, "
+        } else {
+            ""
+        };
+        format!(" ({closed}superseded → {})", ab.short(next))
+    } else if closed.contains(r.id.as_str()) {
+        " (closed)".to_string()
+    } else if restored.contains(r.id.as_str()) {
+        " (restored)".to_string()
+    } else if log.retired.contains(&r.id) {
+        " (retired)".to_string()
+    } else if log.dormant.contains(&r.id) {
+        " (dormant)".to_string()
+    } else {
+        String::new()
+    }
 }
 
 /// `mark` plus `(followed by …)` when later rows continue this one (`--follows`).
@@ -276,8 +301,9 @@ fn cut_line(rest: usize, next: String) -> String {
 }
 
 /// A partial page says the total on top — the cut line at the bottom is easy to miss.
-fn total_header(out: &mut String, total: usize) {
-    let shown = out.lines().filter(|l| l.starts_with("- [")).count();
+/// Rows folded into a newer listed version count as shown.
+fn total_header(out: &mut String, total: usize, folded: usize) {
+    let shown = out.lines().filter(|l| l.starts_with("- [")).count() + folded;
     if total > shown {
         out.insert_str(0, &format!("{total} matches, showing {shown}\n"));
     }
