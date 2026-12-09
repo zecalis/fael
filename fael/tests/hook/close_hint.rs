@@ -135,7 +135,8 @@ fn close_by_key_closes_the_chain_and_lands_on_the_receipt() {
     let (ok, _, err) = fael_env(&d, &["close", "--key", "k", "done"], "", &env);
     assert!(ok, "{err}");
     let (_, all, _) = fael(&d, &["find", "--key", "k", "--all"], "");
-    assert!(all.contains("v1") && all.contains("v2"), "{all}");
+    // the closed chain lists once: v2, with v1 folded into it
+    assert!(all.contains("v2") && all.contains("(replaces "), "{all}");
     let (_, open, _) = fael(&d, &["find", "--json", "--key", "k"], "");
     assert!(!open.contains("v1") && !open.contains("v2"), "{open}");
     // chain-close: each version has its own close row

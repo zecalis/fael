@@ -12,6 +12,7 @@
 mod chunks;
 mod explain;
 mod focus;
+mod fold;
 mod keyhint;
 mod lookup;
 mod matching;

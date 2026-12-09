@@ -84,7 +84,7 @@ fn restored_label_marks_reopened_row_until_hidden_again() {
         all: true,
         ..Filter::default()
     };
-    let out = render(&l2, &find(&l2, &all), 10_000);
+    let out = render_full(&l2, &find(&l2, &all), 10_000);
     assert!(
         out.contains("(superseded → ") && !out.contains("(restored)"),
         "{out}"

@@ -18,14 +18,22 @@ fn render_cuts_at_budget_but_shows_one_row() {
         all: true,
         ..Filter::default()
     };
+    // a list folds a superseded row into its listed successor
     let out = render(&l, &find(&l, &all), 10_000);
+    assert!(!out.contains("- [A0000000000000000000000011]"), "{out}");
+    assert!(
+        out.contains("(replaces A0000000000000000000000011)"),
+        "{out}"
+    );
+    assert!(out.contains("issue (closed) #auth:session"), "{out}");
+    // a body pull keeps every row and names the successor
+    let out = render_full(&l, &find(&l, &all), 10_000);
     assert!(
         out.contains(
             "- [A0000000000000000000000011] decision (superseded → A0000000000000000000000014) text"
         ),
         "{out}"
     );
-    assert!(out.contains("issue (closed) #auth:session"), "{out}");
 }
 
 /// A closed issue a later one re-files (`--supersedes`, a confirmed repeat)
@@ -48,9 +56,14 @@ fn render_names_the_row_that_supersedes_a_closed_one() {
         all: true,
         ..Filter::default()
     };
-    let out = render(&l, &find(&l, &all), 10_000);
+    let out = render_full(&l, &find(&l, &all), 10_000);
     assert!(
         out.contains("issue (closed, superseded → A0000000000000000000000031)"),
+        "{out}"
+    );
+    let out = render(&l, &find(&l, &all), 10_000);
+    assert!(
+        out.contains("- [A0000000000000000000000031] issue (replaces A0000000000000000000000030)"),
         "{out}"
     );
 }
@@ -179,4 +192,45 @@ fn render_says_how_to_read_a_cut_body() {
     assert!(!render_full(&l, &find(&l, &Filter::default()), 10_000).contains(hint));
     l.rows.pop();
     assert!(!render(&l, &find(&l, &Filter::default()), 10_000).contains(hint));
+}
+
+/// A chain re-filed three times lists once, on its newest listed version; a superseded
+/// row whose successor is not in the list keeps its own line and label.
+#[test]
+fn render_folds_a_supersede_chain_into_its_newest_listed_row() {
+    let mut l = log();
+    let ids = [
+        "A0000000000000000000000040",
+        "A0000000000000000000000041",
+        "A0000000000000000000000042",
+    ];
+    for (i, id) in ids.iter().enumerate() {
+        let mut r = row(id, "decision", &["src/q.rs"], Some("q:rule"));
+        r.supersedes = (i > 0).then(|| ids[i - 1].to_string());
+        l.rows.push(r);
+    }
+    let all = Filter {
+        all: true,
+        ..Filter::default()
+    };
+    let rows = find(&l, &all);
+    let out = render(&l, &rows, 10_000);
+    assert!(!out.contains("- [A0000000000000000000000040]"), "{out}");
+    assert!(!out.contains("- [A0000000000000000000000041]"), "{out}");
+    assert!(
+        out.contains("(+2 earlier versions, oldest A0000000000000000000000040)"),
+        "{out}"
+    );
+    // the newest version left out of the list: nothing to fold into
+    let older: Vec<&Row> = rows
+        .iter()
+        .copied()
+        .filter(|r| r.id != "A0000000000000000000000042")
+        .collect();
+    let out = render(&l, &older, 10_000);
+    assert!(
+        out.contains("(replaces A0000000000000000000000040)")
+            && out.contains("(superseded → A0000000000000000000000042)"),
+        "{out}"
+    );
 }
