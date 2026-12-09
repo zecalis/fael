@@ -198,7 +198,9 @@ fn a_still_true_verdict_needs_its_evidence() {
     std::fs::write(d.join("src/a.rs"), "// v1\n").unwrap();
     let (ok, out, err) = fael(
         &d,
-        &["add", "decision", "keep a", "--files", "src/a.rs", "--key", "t:a", "--title", "keep a"],
+        &[
+            "add", "decision", "keep a", "--files", "src/a.rs", "--key", "t:a", "--title", "keep a",
+        ],
     );
     assert!(ok, "{err}");
     let id = out.split_whitespace().next().unwrap().to_string();
@@ -212,7 +214,10 @@ fn a_still_true_verdict_needs_its_evidence() {
     let all = format!("{out}{err}");
     assert!(!ok, "a bare verdict must be rejected: {all}");
     assert!(all.contains("nothing written"), "{all}");
-    assert!(all.contains("--why \"still holds: src/a.rs"), "the retry is whole: {all}");
+    assert!(
+        all.contains("--why \"still holds: src/a.rs"),
+        "the retry is whole: {all}"
+    );
 
     let (ok, _, err) = fael(&d, &["bump", &id, "--why", "still holds: src/a.rs keeps a"]);
     assert!(ok, "{err}");
