@@ -252,10 +252,10 @@ inside the run's span) are computed by the writer from its own state at write
 time. History lines are never rewritten. `plan` (the chunk's plan name) lets a
 note keyed `plan:<name>:handoff|chunk-<n>` retire when its chunk's run ended
 done; a note's `at` (RFC 3339) gives the session-start `last note` its age —
-both are additions to v1 (decision 01M913C2): a reader that sees them absent
+both are additions to v1 (decision 01M914PZ): a reader that sees them absent
 says less, never errs.
 
-`chunks.json` v1 (decision 01M913C2): the chunk index, written whole by the
+`chunks.json` v1 (decision 01M914PZ): the chunk index, written whole by the
 workflow tool on every chunk change, beside `work.json`: `{"v":1,
 "chunks":[{uid, label?, seq, plan, app?, plan_title, plan_state, title,
 brief? (unfinished chunks only), state, wait_on?, wait_until?, after[],
