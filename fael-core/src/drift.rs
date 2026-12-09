@@ -33,7 +33,7 @@ pub fn problem(log: &core::Log, root: &Path) -> Option<core::Problem> {
                 "{} open row(s) whose files took {DRIFT_COMMITS}+ commits since they were written \
                  — check each against the code: the code says it now → `fael close <id> \"now in \
                  <file>\"`; wrong now → re-file with `--supersedes <id>`; still true → `fael \
-                 bump <id>` restarts the count (e.g. {})",
+                 bump <id> --why \"still holds: …\"` restarts the count (e.g. {})",
                 drifted.len(),
                 eg.join("; ")
             ),

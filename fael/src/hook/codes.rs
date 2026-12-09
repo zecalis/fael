@@ -151,6 +151,7 @@ const WARNINGS: &[(&str, &str)] = &[
     ("topic separators", "topic_list"),
     ("names no fix", "no_fix"),
     ("names no check", "no_check"),
+    ("names no evidence", "no_evidence"),
     ("files derived", "derived_files"),
     ("no --key", "no_key"),
     ("WHEN:", "when_no_revisit"),

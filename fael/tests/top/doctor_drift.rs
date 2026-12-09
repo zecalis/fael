@@ -80,14 +80,14 @@ fn doctor_lists_rows_whose_files_moved_on() {
             && !out.contains("b holds"),
         "{out}"
     );
-    // checked and still true: a bare bump restarts the count on the same id
+    // checked and still true: a bump with its evidence restarts the count on the same id
     // (past the last commit's second — drift counts commits at or after it)
     // its one file changed unjudged: dormant (decision 01M5528X), found by --all
     let (_, out) = fael(&d, &["find", "a holds", "--json", "--all"]);
     let row: serde_json::Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
     let id = row["id"].as_str().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    let (ok, out) = fael(&d, &["bump", id]);
+    let (ok, out) = fael(&d, &["bump", id, "--why", "still holds: src/a.rs"]);
     assert!(ok && out.starts_with(id), "{out}");
     let (_, out) = fael(&d, &["doctor"]);
     assert!(!out.contains("[Drifted]"), "{out}");

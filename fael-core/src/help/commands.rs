@@ -59,7 +59,7 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
         "still true after its files changed (restamps)",
         "fael bump <id> [<id>...] [--why text]
     (same id, text and files — one bump event per id; text and files never change through bump; several ids ride one call bare)
-    a bare bump is the 'still true' verdict on a row whose files changed: restamps it from disk; --why \"<short>\" records an 'unrelated edit' answer",
+    on a decision or note whose files changed a bump is the 'still true' verdict: it restamps from disk and needs --why \"still holds: <file> <what>\" (or \"unrelated edit\"), kept in the bump event",
     ),
     (
         "claim",

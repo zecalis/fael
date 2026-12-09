@@ -361,6 +361,7 @@ pub(crate) fn bump(
     id: &str,
 ) -> Result<(core::Row, PathBuf, Vec<String>), String> {
     let log = crate::read(r);
+    crate::hook::bump_gate(r, &log, id, a.one("why").as_deref())?;
     let moves = false;
     let (fh, note) = crate::filehash::for_bump(&r.root, &log, id, moves)?;
     let stamp = crate::session::retire_stamp(r, &log, id);

@@ -122,7 +122,7 @@ fn changed_hint_names_at_most_two() {
     // two rows share one line and one command tail
     let lines = out.lines().filter(|l| l.contains("changed since")).count();
     assert_eq!(lines, 1, "{out}");
-    assert!(out.contains("`fael bump <id>`"), "{out}");
+    assert!(out.contains("`fael bump <id> --why \"still holds: <what>\"`"), "{out}");
 }
 
 #[test]

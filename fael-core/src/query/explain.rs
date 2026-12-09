@@ -287,7 +287,7 @@ pub fn closed_fallback<'a>(log: &'a Log, f: &Filter) -> Option<(String, Vec<&'a 
             closed.len()
         ),
         n => format!(
-            "no open row matches — {} closed, superseded or dormant ({n} dormant: its files changed since, a bare `fael bump <id>` revives one):",
+            "no open row matches — {} closed, superseded or dormant ({n} dormant: its files changed since, `fael bump <id> --why \"still holds: <file> <what>\"` revives one):",
             closed.len()
         ),
     };
