@@ -21,11 +21,11 @@ ingests the other writers' — or by hand with `fael import`. Committing `.fael/
 tried and dropped — diffs scattered across PRs and merges grew heavy with many agents.
 Git sync is free for dev teams.
 Hosted sync plus a web app for non-dev members is a separate paid service; the fael binary adds no
-daemon (decision 01M5C2S7, key product:monetization).
+daemon (decision 01M8YBBB, key product:crew-headless).
 
 Core (public): add, find, close, bump, claim, doctor, stats, sync, hooks, MCP. fael crew is the owner's
 layer: plan, chunk, board (`fael plan|chunk|board`; plan `cli-tiers`). Default help names them in one line only when `fael-crew` is installed.
-Plan crew-v2, decision 01M8YK4A: core never depends on crew and never reads crew.db; hooks, stats, find, claim and kickoff read only the fael-owned work.json/runs.jsonl/chunks.json contracts (§5a/5b, decision 01M913C2); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store. Add no crew.db read to core: a field core needs goes into the contract. Say "fael crew", never
+Plan crew-v2, decision 01M8YK4A: core never depends on crew and never reads crew.db; hooks, stats, find, claim and kickoff read only the fael-owned work.json/runs.jsonl/chunks.json contracts (§5a/5b, decision 01M914PZ); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store. Add no crew.db read to core: a field core needs goes into the contract. Say "fael crew", never
 bare "crew". The crew repo is private: never link it from public docs.
 
 Decision `product:mission` (01M5ABTD): a core change ships when it fixes a bug, cuts noise,
@@ -114,7 +114,7 @@ chunk names. Don't file a ledger row for a count that isn't ready.
 ## New flags
 
 `fael --help` is core-only, plus one line naming the crew verbs and `fael chunk start <uid>` when `fael-crew` is installed (beside fael or on PATH; owner 2026-12-06) — without it nothing of crew shows, and a command's own help never shows it. Workflow flags stay parseable and are reached via the `fael-plan` skill (fael crew), `fael chunk start` briefs, Plan Workflow above and the board app.
-A new flag/command ships with (1) the issue id it fixes, (2) the friction it cuts, (3) the `fael stats` by-flag line showing its use (decision 01M59HQJ).
+A new flag/command ships with (1) the issue id it fixes, (2) the friction it cuts, (3) the `fael stats` by-flag line showing its use (decision 01M7T732).
 A new workflow flag is born hidden (outside default help) and named by the skill/brief that sends the agent to it.
 Tier it under `product:cli-tiers-table` (`fael find --key product:cli-tiers-table`); removal follows `fael plan export cli-tiers --section 4` — link, never copy, either list.
 
