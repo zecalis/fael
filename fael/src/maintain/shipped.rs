@@ -209,20 +209,28 @@ fn birth_ms(row: &core::Row) -> Option<u64> {
 }
 
 /// Local branches merged into the default branch (no merge time — the
-/// `[Shipped?]` source). The default branch is always merged into itself, so
-/// it is dropped: a note filed on `main` did not ship on a branch. Empty when
-/// git fails; never an error.
+/// `[Shipped?]` source). A tip on the default branch's first-parent line is
+/// dropped: that branch never left the commit it was cut from (a ledger-only
+/// session commits nothing), so nothing landed — the rule `find/view.rs` proves
+/// a merge by. The default branch itself drops out the same way, and so does a
+/// fast-forward merge, which git cannot tell apart. Empty when git fails;
+/// never an error.
 fn git_merged(root: &Path) -> HashSet<String> {
     let default = super::merged::default_branch(root);
-    crate::git(
-        root,
-        &["branch", "--format=%(refname:short)", "--merged", &default],
-    )
-    .unwrap_or_default()
-    .lines()
-    .filter(|b| *b != default.as_str())
-    .map(str::to_string)
-    .collect()
+    let format = "--format=%(objectname) %(refname:short)";
+    let (Some(merged), Some(line)) = (
+        crate::git(root, &["branch", format, "--merged", &default]),
+        crate::git(root, &["rev-list", "--first-parent", &default]),
+    ) else {
+        return HashSet::new();
+    };
+    let line: HashSet<&str> = line.lines().collect();
+    merged
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .filter(|(tip, _)| !line.contains(tip))
+        .map(|(_, b)| b.to_string())
+        .collect()
 }
 
 #[cfg(test)]
