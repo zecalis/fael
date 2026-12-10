@@ -150,6 +150,7 @@ fn doctor_flags_shipped_maybe_from_git_only() {
     let d = repo();
     pin_main(&d);
     file_rows(&d, "feat/landed-note");
+    git(&d, &["commit", "-q", "--allow-empty", "-m", "work"]);
     git(&d, &["checkout", "-q", "main"]);
     git(&d, &["merge", "-q", "--no-ff", "feat/landed-note"]);
     // no PR on record: the branch is merged locally but there is no merge
@@ -174,6 +175,22 @@ fn doctor_flags_shipped_maybe_from_git_only() {
         })
         .expect("shipped? problem");
     assert_eq!(maybe["ids"].as_array().map(Vec::len), Some(1), "{maybe}");
+}
+
+#[test]
+fn doctor_silent_for_a_branch_with_no_commit_of_its_own() {
+    let d = repo();
+    pin_main(&d);
+    // a ledger-only session: rows filed on a branch that never got a commit —
+    // `git branch --merged` lists it, yet nothing landed
+    file_rows(&d, "feat/ledger-only");
+    let (ok, out) = doctor(&d, "[]");
+    assert!(ok && !out.contains("[Shipped"), "{out}");
+    // main moving on does not make it landed either
+    git(&d, &["checkout", "-q", "main"]);
+    git(&d, &["commit", "-q", "--allow-empty", "-m", "later"]);
+    let (ok, out) = doctor(&d, "[]");
+    assert!(ok && !out.contains("[Shipped"), "{out}");
 }
 
 #[test]
