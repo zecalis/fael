@@ -7,7 +7,7 @@ decision and why, the open issue, the claim, the note the next session needs, wh
 for. Its primary user is the agent; the goal is wide adoption by other teams. Git owns what
 changed; fael keeps what git and the code cannot say. The agent discovers, judges and records;
 fael captures, carries and surfaces — never infers, never judges, never fixes for it.
-Memory remembers; fael closes (decision 01M5ABTD, key product:mission).
+Memory remembers; fael closes (key product:mission).
 
 The mechanism is the team's shared work ledger — context and hand-offs (decisions, requirements,
 assigned issues, claims, where work stopped) that pass between sessions and agents — not the
@@ -25,12 +25,12 @@ daemon (key product:crew-headless).
 
 Core (public): add, find, close, bump, claim, doctor, stats, sync, hooks, MCP. fael crew is the owner's
 layer: plan, chunk, board (`fael plan|chunk|board`; plan `cli-tiers`). Default help names them in one line only when `fael-crew` is installed.
-Plan crew-v2, decision 01M8YK4A: core never depends on crew and never reads crew.db; hooks, stats, find, claim and kickoff read only the fael-owned work.json/runs.jsonl/chunks.json contracts (§5a/5b, key product:crew-contract-chunks); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store. Add no crew.db read to core: a field core needs goes into the contract. Say "fael crew", never
+Plan crew-v2, decision `product:crew-contract`: core never depends on crew and never reads crew.db; hooks, stats, find, claim and kickoff read only the fael-owned work.json/runs.jsonl/chunks.json contracts (§5a/5b, key product:crew-contract-chunks); fael crew is a separate binary that talks to fael only through its public contracts (CLI JSON, MCP, hooks) and owns its own store. Add no crew.db read to core: a field core needs goes into the contract. Say "fael crew", never
 bare "crew". The crew repo is private: never link it from public docs.
 
-Decision `product:mission` (01M5ABTD): a core change ships when it fixes a bug, cuts noise,
+Decision `product:mission-ship-test`: a core change ships when it fixes a bug, cuts noise,
 removes code, strengthens lifecycle or stats, or brings work in from the team's other systems
-(intake, 01M5ABTD). A crew change ships when it serves the owner's plan → chunk → agent → ship
+(intake, key product:mission-ship-test). A crew change ships when it serves the owner's plan → chunk → agent → ship
 loop and adds nothing to core default help beyond the one crew line shown when `fael-crew` is installed. The owner's SwiftUI app
 reads `fael board --json` and starts an agent only on the owner's click or from a queue
 the owner approved; dev chunks are started by the owner, one per session from the board; the project's lead
