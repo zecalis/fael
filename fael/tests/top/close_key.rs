@@ -199,3 +199,44 @@ fn mcp_close_takes_note_as_the_reason() {
     assert!(!err, "{out}");
     assert!(!open_titles(&d, "k:alias").contains("alias target"));
 }
+
+/// An issue that was a question closes on the decision that answered it, one
+/// filed twice on the row it repeats: neither has a cause → fix to write
+/// (fael:01M9H4EP). A decision from before the issue answers nothing.
+#[test]
+fn an_answered_or_duplicate_issue_closes_on_the_row_it_cites() {
+    let d = repo();
+    let old = add(&d, "decision", "older rule on rounding", "k:old");
+    let asked = add(&d, "issue", "which rounding do exports use", "k:asked");
+    let twin = add(&d, "issue", "exports rounding unclear", "k:twin");
+    let by_key = add(&d, "issue", "who signs the export", "k:signer");
+    let answer = add(&d, "decision", "exports round half up", "k:answer");
+
+    for why in [
+        format!("fixed, see decision {old}"),
+        "fixed it".into(),
+        format!("same file as {twin}"),
+        format!("duplicate of {asked}"), // itself
+        "duplicate of 01ZZZZZZZZ".into(),
+    ] {
+        let (ok, _, err) = fael(&d, &["close", &asked, &why]);
+        assert!(!ok && err.contains("close names no fix"), "{why}: {err}");
+    }
+    // the reject teaches both ways out
+    let err = fael(&d, &["close", &asked, "fixed it"]).2;
+    assert!(
+        err.contains("decision <id>") && err.contains("duplicate of <id>"),
+        "{err}"
+    );
+
+    let why = format!("User accepted: half up, decision {}", &answer[..12]);
+    let (ok, _, err) = fael(&d, &["close", &asked, &why]);
+    assert!(ok, "{err}");
+    let (ok, _, err) = fael(&d, &["close", &by_key, "answered: see decision k:answer"]);
+    assert!(ok, "{err}");
+    let (bad, out) = mcp_close(
+        &d,
+        serde_json::json!({"id": twin, "text": format!("Duplicate of {asked} (filed twice)")}),
+    );
+    assert!(!bad, "{out}");
+}

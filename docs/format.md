@@ -109,7 +109,9 @@ A row is labelled in three layers, each with one job (decision key `format:label
 The close text is the agent's own words, stored as written: fael never edits or
 completes it. An issue closed with no `<cause> → <fix>` — or with neither a
 guard nor a don't-because — rejects before the write (`--force` files it as
-is); notes and decisions owe nothing. `close_shape()` (`fael-core/src/shape.rs`)
+is); notes and decisions owe nothing. An issue that was no bug owes a cite
+instead: the decision that answered it (id or key, filed after the issue), or
+`duplicate of <id>` naming another issue. The cited row must exist in the log. `close_shape()` (`fael-core/src/shape.rs`)
 reads its form, never its meaning:
 
 - **Code spans** — markdown's: a run of n backticks opens a span that the next run of
@@ -120,7 +122,9 @@ reads its form, never its meaning:
   on both sides once spans are cut; blanks and stray backticks are no text. `because … so …`
   without an arrow is not core, on purpose.
 - **guard** — a backticked path holding a `/`, read off the whole text (code spans
-  included); the check `closed_with_check` counts. A root file (`` `Cargo.toml` ``) or a
+  included), or a bare `<dir>/<file>.<ext>` between the word `guard` and the `;` that
+  ends its clause — a double-quoted shell string eats the backticks; the check
+  `closed_with_check` counts. A root file (`` `Cargo.toml` ``) or a
   command with no `/` (`` `cargo test` ``) is no guard; a span holding a `/` is one, a
   command too. No guard is no fault: some fixes have no one file to guard them.
 - **tried** — not checked.
@@ -151,6 +155,8 @@ reads its form, never its meaning:
 | `` renamed `a -> b` in the doc `` · `` `a → b` -> c `` | ✗ | ✗ |
 | `` cause → fix `src/a.rs `` (unpaired backtick) | ✓ | ✗ |
 | `` example `src/a.rs` only `` | ✗ | ✓ |
+| `cause → fix; guard web/a.test.ts` | ✓ | ✓ |
+| `cause in src/a.rs → fix` | ✓ | ✗ |
 | `fixed in a1b2c3d` | ✗ | ✗ |
 
 ## Writers

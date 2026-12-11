@@ -54,6 +54,7 @@ pub use select::{
     kickoff, page, plan_anchor, ranked, resolve_urgent, reverted, superseded,
 };
 pub use shape::add_gate;
+pub(crate) use stale::has_extension;
 pub use stale::{backtick_paths, code_spans, fix_close, stale_refs};
 pub use wide::parse_recall;
 

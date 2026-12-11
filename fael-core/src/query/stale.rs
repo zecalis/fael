@@ -187,7 +187,7 @@ fn file_ext(s: &str) -> bool {
 /// holds a letter (`1.x` is a version, `file2.rs` is a path), the tail after
 /// the last `.` is short and holds a letter too (`0.45` is a version).
 /// A leading-dot base (`.gitignore`) is a path whatever follows the dot.
-fn has_extension(s: &str) -> bool {
+pub(crate) fn has_extension(s: &str) -> bool {
     let base = s.rsplit('/').next().unwrap_or(s);
     if base.starts_with('.') {
         return base.len() > 1;
