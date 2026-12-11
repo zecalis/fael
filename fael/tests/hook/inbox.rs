@@ -166,3 +166,45 @@ fn inbox_note_appears_at_next_edit_once() {
     let out = edit("s1");
     assert!(!out.contains("own note"), "own note silent at edit: {out}");
 }
+
+/// A note the inbox line says at this start is not said again as the chunk
+/// line's `last note`; once this context has read it, or when the newest note
+/// is the run's own checkpoint, the chunk line is the one that shows it.
+#[test]
+fn a_note_in_the_inbox_is_not_repeated_as_the_last_note() {
+    let d = repo();
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
+    let input = |session: &str| {
+        format!(
+            r#"{{"cwd":{},"session_id":"{session}","source":"startup"}}"#,
+            json(&d)
+        )
+    };
+    let start = |session: &str| {
+        let args = ["hook", "session-start", "--client", "claude"];
+        let (ok, out, err) = fael(&d, &args, &input(session));
+        assert!(ok, "{err} {out}");
+        out
+    };
+    workctx::note(
+        &d,
+        &uid,
+        "left by a peer",
+        Some("other"),
+        &super::sibling(&d),
+    );
+    let out = start("s1");
+    assert_eq!(out.matches("left by a peer").count(), 1, "said once: {out}");
+    assert!(
+        out.contains("new note for chunk U1: left by a peer"),
+        "{out}"
+    );
+    assert!(!out.contains("last note ("), "{out}");
+
+    workctx::note(&d, &uid, "stopped at step 3", Some("other"), &d);
+    let out = start("s2");
+    assert_eq!(out.matches("left by a peer").count(), 1, "{out}");
+    assert_eq!(out.matches("stopped at step 3").count(), 1, "{out}");
+    assert!(out.contains("last note ("), "own checkpoint stays: {out}");
+}

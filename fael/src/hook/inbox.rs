@@ -11,18 +11,19 @@ use super::protocol::Ctx;
 use super::say::{Kind, Line, Outbox};
 use crate::core::work_read;
 
-/// Threshold trial: the inbox shows the note's first line only — a 2000-char
-/// note is one line, the full text one `fael chunk show` away.
-pub(crate) const INBOX_CHARS: usize = 120;
+/// Threshold trial: a note is shown by its first 160 chars, here and as the
+/// chunk line's `last note` at session start — a 2000-char note is one line,
+/// the full text one `fael chunk show` away.
+const NOTE_CHARS: usize = 160;
 
 /// Notes listed in one push, the newest. Older unsaid ones are only counted:
 /// twenty truncated notes cannot be acted on from a line, and `fael chunk
 /// show` prints them all.
 pub(crate) const INBOX_MAX: usize = 5;
 
-fn short(text: &str) -> String {
+pub(crate) fn short(text: &str) -> String {
     let single = text.replace('\n', " ");
-    let cut: String = single.chars().take(INBOX_CHARS).collect();
+    let cut: String = single.chars().take(NOTE_CHARS).collect();
     cut.trim().to_string()
 }
 

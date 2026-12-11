@@ -74,7 +74,6 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     let said = &shown[..n.min(shown.len())];
     let mut ids: Vec<String> = said.iter().map(|r| r.id.clone()).collect();
     let keys: Vec<String> = ids.clone();
-    let chunk = chunk_line(&c.repo, &c.session);
     let adopted = crate::journal::home(&c.repo).is_some();
     let seen = seen_path(&c.session, &c.agent, &c.repo.root);
     let mut out = Outbox::open(
@@ -99,6 +98,8 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     let used = core::est_tokens(&body);
     let leftover = c.repo.cfg.kickoff_tokens.saturating_sub(used);
     let mut rest: Vec<Line> = vec![];
+    let inbox = super::inbox::lines(&c, &out);
+    let chunk = chunk_line(&c.repo, &c.session, &inbox);
     // its own line: it names no row, so it never sits in the row hand-off's rate
     if let Some((uid, text)) = chunk {
         rest.push(Line {
@@ -106,7 +107,7 @@ pub(crate) fn session_start(e: &Event) -> Reply {
             text,
         });
     }
-    rest.extend(super::inbox::lines(&c, &out));
+    rest.extend(inbox);
     if matches!(sync, super::autosync::SessionSync::Running) {
         rest.push(Line::notice(
             "fael: sync still running — teammates' rows arrive at the next read\n".into(),
@@ -175,15 +176,11 @@ fn start_rows<'a>(
     out
 }
 
-/// Threshold trial: the chunk line shows the held run's last checkpoint note as
-/// one line under it — the first 160 chars, so a new session sees where work
-/// stopped within the kickoff budget.
-pub(crate) const LAST_NOTE_CHARS: usize = 160;
-
 /// The live chunk run this worktree holds (`fael chunk start` here, maybe in
 /// another session): its uid and the line that points at its brief, plus the
-/// run's last checkpoint note since it started. No work.json, no run = `None`.
-fn chunk_line(repo: &crate::Repo, session: &str) -> Option<(String, String)> {
+/// run's last checkpoint note since it started — unless `inbox`, said in this
+/// same push, lists that note. No work.json, no run = `None`.
+fn chunk_line(repo: &crate::Repo, session: &str, inbox: &[Line]) -> Option<(String, String)> {
     let dir = repo.work_dir();
     let worktree = repo.root.to_string_lossy().to_string();
     let held = crate::core::work_read::held(dir, &worktree, session)
@@ -194,16 +191,17 @@ fn chunk_line(repo: &crate::Repo, session: &str) -> Option<(String, String)> {
         "fael: this worktree runs chunk {uid} \"{title}\" — its brief and hand-offs: fael chunk show {uid}\n"
     );
     if let Some((note_uid, Some(n))) = crate::core::work_read::last_note(dir, &worktree, session) {
+        let in_inbox = inbox
+            .iter()
+            .any(|l| matches!(&l.kind, Kind::Inbox { ids, .. } if ids.contains(&n.id)));
         let (note, client, writer) = (n.text, n.client, n.session);
         // the reader's own checkpoint stays silent here, like the inbox: a new
         // session of another client reads where work stopped, a resume does
         // not echo itself.
-        if note_uid == uid && !super::inbox::is_own(writer.as_deref(), session) {
+        if note_uid == uid && !in_inbox && !super::inbox::is_own(writer.as_deref(), session) {
             let who = client.trim();
             let who = if who.is_empty() { "agent" } else { who };
-            let single = note.replace('\n', " ");
-            let short: String = single.chars().take(LAST_NOTE_CHARS).collect();
-            let short = short.trim();
+            let short = super::inbox::short(&note);
             if !short.is_empty() {
                 // the age rides only when the writer recorded `at`
                 let when = n.at.as_deref().map(|a| format!(", {}", note_age(a)));
