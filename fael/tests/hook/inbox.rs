@@ -208,3 +208,35 @@ fn a_note_in_the_inbox_is_not_repeated_as_the_last_note() {
     assert_eq!(out.matches("stopped at step 3").count(), 1, "{out}");
     assert!(out.contains("last note ("), "own checkpoint stays: {out}");
 }
+
+/// Over the kickoff budget the inbox line is cut; the chunk line, never cut,
+/// then keeps the note as its `last note` — it must not vanish from both.
+#[test]
+fn a_note_whose_inbox_line_is_cut_stays_as_the_last_note() {
+    let d = repo();
+    std::fs::write(
+        d.join(".fael/config.toml"),
+        "[budget]\nkickoff_tokens = 30\n",
+    )
+    .unwrap();
+    let uid = "U1".to_string();
+    workctx::hold(&d, &uid);
+    workctx::note(
+        &d,
+        &uid,
+        "left by a peer",
+        Some("other"),
+        &super::sibling(&d),
+    );
+    let input = format!(
+        r#"{{"cwd":{},"session_id":"s1","source":"startup"}}"#,
+        json(&d)
+    );
+    let (ok, out, err) = fael(&d, &["hook", "session-start", "--client", "claude"], &input);
+    assert!(ok, "{err} {out}");
+    assert!(
+        !out.contains("new note for chunk"),
+        "the line is cut: {out}"
+    );
+    assert_eq!(out.matches("left by a peer").count(), 1, "{out}");
+}

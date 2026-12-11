@@ -97,17 +97,7 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     // chunk's note is the last to go.
     let used = core::est_tokens(&body);
     let leftover = c.repo.cfg.kickoff_tokens.saturating_sub(used);
-    let mut rest: Vec<Line> = vec![];
-    let inbox = super::inbox::lines(&c, &out);
-    let chunk = chunk_line(&c.repo, &c.session, &inbox);
-    // its own line: it names no row, so it never sits in the row hand-off's rate
-    if let Some((uid, text)) = chunk {
-        rest.push(Line {
-            kind: Kind::ChunkBrief { uid },
-            text,
-        });
-    }
-    rest.extend(inbox);
+    let mut rest = held_lines(&c, &out, leftover);
     if matches!(sync, super::autosync::SessionSync::Running) {
         rest.push(Line::notice(
             "fael: sync still running — teammates' rows arrive at the next read\n".into(),
@@ -174,6 +164,27 @@ fn start_rows<'a>(
             .collect(),
     ));
     out
+}
+
+/// The held chunk's line, then its inbox line. The chunk line is never cut, the
+/// inbox is: one that does not fit `budget` beside it is not said, so the note
+/// stays on the chunk line instead of vanishing from both.
+fn held_lines(c: &super::protocol::Ctx, out: &Outbox, budget: usize) -> Vec<Line> {
+    let inbox = super::inbox::lines(c, out);
+    let cost: usize = inbox.iter().map(|l| core::est_tokens(&l.text)).sum();
+    let chunk = chunk_line(&c.repo, &c.session, &inbox)
+        .filter(|(_, text)| core::est_tokens(text) + cost <= budget)
+        .or_else(|| chunk_line(&c.repo, &c.session, &[]));
+    // its own line: it names no row, so it never sits in the row hand-off's rate
+    let mut lines: Vec<Line> = chunk
+        .map(|(uid, text)| Line {
+            kind: Kind::ChunkBrief { uid },
+            text,
+        })
+        .into_iter()
+        .collect();
+    lines.extend(inbox);
+    lines
 }
 
 /// The live chunk run this worktree holds (`fael chunk start` here, maybe in
