@@ -240,3 +240,30 @@ fn an_answered_or_duplicate_issue_closes_on_the_row_it_cites() {
     );
     assert!(!bad, "{out}");
 }
+
+/// A re-filed issue is the same question: the answer may predate its newest
+/// version, and its own older version is no duplicate.
+#[test]
+fn a_refiled_issue_is_judged_by_its_first_version() {
+    let d = repo();
+    let first = add(&d, "issue", "which rounding", "k:first");
+    let answer = add(&d, "decision", "half up", "k:half-up");
+    let (ok, out, err) = fael(
+        &d,
+        &[
+            "add",
+            "issue",
+            "which rounding in exports",
+            "--supersedes",
+            &first,
+            "--files",
+            "src/a.rs",
+        ],
+    );
+    assert!(ok, "{err}");
+    let newest = out.split_whitespace().next().unwrap();
+    let (ok, _, err) = fael(&d, &["close", newest, &format!("duplicate of {first}")]);
+    assert!(!ok && err.contains("close names no fix"), "{err}");
+    let (ok, _, err) = fael(&d, &["close", newest, &format!("decision {answer}")]);
+    assert!(ok, "{err}");
+}

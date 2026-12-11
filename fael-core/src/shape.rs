@@ -190,16 +190,28 @@ fn bare_guard(text: &str) -> bool {
 /// The close of an issue that was no bug: `text` cites the decision that
 /// answered it — by id or key, filed after the issue, so an older rule named
 /// in passing never excuses a fix from its lesson — or says it is a duplicate
-/// of another issue. What was learned is on the cited row; the cite must
+/// of another issue. A re-filed issue is as old as its first version, and its
+/// own versions are no duplicate. What was learned is on the cited row; the cite must
 /// resolve in `log`, so a mistyped id still rejects (fael:01M9H4EP).
 fn settled_by_row(log: &Log, issue: &Row, text: &str) -> bool {
     let lower = text.to_lowercase();
     let dup = lower.contains("duplicate of") || lower.contains("dup of");
-    let answers = |r: &Row| r.kind == "decision" && r.ts > issue.ts;
+    let mut versions = vec![issue];
+    while let Some(old) = versions[versions.len() - 1]
+        .supersedes
+        .as_deref()
+        .and_then(|s| log.rows.iter().find(|r| r.id == s))
+        .filter(|o| versions.iter().all(|v| v.id != o.id))
+    {
+        versions.push(old);
+    }
+    let asked = &versions[versions.len() - 1].ts;
+    let answers = |r: &Row| r.kind == "decision" && r.ts > *asked;
+    let other = |r: &Row| r.kind == "issue" && versions.iter().all(|v| v.id != r.id);
     id_tokens(text)
         .into_iter()
         .filter_map(|t| crate::resolve_row(log, t).ok())
-        .any(|r| answers(r) || (dup && r.kind == "issue" && r.id != issue.id))
+        .any(|r| answers(r) || (dup && other(r)))
         || text
             .split_whitespace()
             .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
