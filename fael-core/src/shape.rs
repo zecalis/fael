@@ -5,7 +5,8 @@
 //! (`query/lookup.rs`) reuse the same predicates, so what is taught, warned
 //! and rejected cannot drift apart.
 
-use crate::{Config, Log, Row, backtick_paths, code_spans};
+use crate::query::has_extension;
+use crate::{Config, Log, Row, backtick_paths, code_spans, id_tokens};
 
 /// Chars per clause below which `;`-separated chunks read as a topic list
 /// rather than prose sentences: three-plus separators warn only while the
@@ -131,7 +132,7 @@ pub struct Shape {
     /// `cause → fix`: the first `→` or `->` outside a code span, with text on
     /// both sides once code spans are cut — blanks and stray backticks are none.
     pub core: bool,
-    /// `guard`: a backticked path holding a `/`.
+    /// `guard`: a backticked path holding a `/`, or a bare one after `guard`.
     pub guard: bool,
 }
 
@@ -159,8 +160,67 @@ pub fn close_shape(text: &str) -> Shape {
 
 /// A backticked path holding a `/`, read off the whole text, code spans
 /// included — the check `closed_with_check` counts and `Shape::guard` reads.
+/// A double-quoted shell string eats the backticks, so a bare file path in the
+/// clause the word `guard` opens counts too (fael:01M9H4EP).
 pub(crate) fn guard(text: &str) -> bool {
-    backtick_paths(text).iter().any(|p| p.contains('/'))
+    backtick_paths(text).iter().any(|p| p.contains('/')) || bare_guard(text)
+}
+
+/// `guard <dir>/<file>.<ext>` with no backticks: the path stands after `guard`
+/// (`guards`, `guarded`) and before the `;` that ends its clause. Bare words
+/// are talk, so unlike a span it must end in a file extension (`Dr/Cr`).
+fn bare_guard(text: &str) -> bool {
+    let mut on = false;
+    for word in text.split_whitespace() {
+        let w = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if on && !w.contains("://") && w.contains('/') {
+            let path = w.split_once(':').map_or(w, |(p, _)| p); // `a.rs:88`
+            if has_extension(path) {
+                return true;
+            }
+        }
+        on |= ["guard", "guards", "guarded"]
+            .iter()
+            .any(|g| w.eq_ignore_ascii_case(g));
+        on &= !word.ends_with(';');
+    }
+    false
+}
+
+/// The close of an issue that was no bug: `text` cites the decision that
+/// answered it — by id or key, filed after the issue, so an older rule named
+/// in passing never excuses a fix from its lesson — or says it is a duplicate
+/// of another issue. A re-filed issue is as old as its first version, and its
+/// own versions are no duplicate. What was learned is on the cited row; the cite must
+/// resolve in `log`, so a mistyped id still rejects (fael:01M9H4EP).
+fn settled_by_row(log: &Log, issue: &Row, text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let dup = lower.contains("duplicate of") || lower.contains("dup of");
+    let mut versions = vec![issue];
+    while let Some(old) = versions[versions.len() - 1]
+        .supersedes
+        .as_deref()
+        .and_then(|s| log.rows.iter().find(|r| r.id == s))
+        .filter(|o| versions.iter().all(|v| v.id != o.id))
+    {
+        versions.push(old);
+    }
+    let asked = &versions[versions.len() - 1].ts;
+    let answers = |r: &Row| r.kind == "decision" && r.ts > *asked;
+    let other = |r: &Row| r.kind == "issue" && versions.iter().all(|v| v.id != r.id);
+    id_tokens(text)
+        .into_iter()
+        .filter_map(|t| crate::resolve_row(log, t).ok())
+        .any(|r| answers(r) || (dup && other(r)))
+        || text
+            .split_whitespace()
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+            .filter(|w| w.contains(':'))
+            .any(|w| {
+                log.rows
+                    .iter()
+                    .any(|r| r.key.as_deref() == Some(w) && answers(r))
+            })
 }
 
 /// `don't <X> because <Y>` — the template's branch when no test can guard the
@@ -178,10 +238,10 @@ pub(crate) fn dont_because(text: &str) -> bool {
 /// after it. Notes and decisions owe nothing: a handoff done (`done`), a
 /// verdict the code now holds (`now in \`<file>\``) are complete as written.
 /// No topic-list check: the template itself joins its clauses with `;`, so
-/// the row-calibrated density misfires on short closes. `kind` is the target
-/// row's kind.
-pub fn close_rejects(text: &str, kind: &str) -> Vec<String> {
-    if kind != "issue" {
+/// the row-calibrated density misfires on short closes. An issue that was a
+/// question or a repeat owes a cite instead (`settled_by_row`).
+pub fn close_rejects(log: &Log, target: &Row, text: &str) -> Vec<String> {
+    if target.kind != "issue" || settled_by_row(log, target, text) {
         return vec![];
     }
     let mut r = vec![];
@@ -193,22 +253,23 @@ pub fn close_rejects(text: &str, kind: &str) -> Vec<String> {
         );
     }
     if !shape.guard && !dont_because(text) {
-        r.push("close names no check — guard `<dir>/<test-file>` (a backticked path holding a `/`) or don't <X> because <Y> (needs the word \"because\", case-insensitive)".into());
+        r.push("close names no check — guard `<dir>/<test-file>` (a path holding a `/`) or don't <X> because <Y> (needs the word \"because\", case-insensitive)".into());
     }
     r
 }
 
 /// `close_rejects` as the close path's reject: nothing is written. Only
-/// issues are gated (a fixed bug owes its evidence); other kinds pass. `id` is the row being closed, so the
-/// reject names the exact call to retry.
-pub fn close_gate(id: &str, text: &str, kind: &str) -> Result<(), String> {
-    let why = close_rejects(text, kind);
+/// issues are gated (a fixed bug owes its evidence); other kinds pass.
+/// `target` is the row being closed, so the reject names the exact call to retry.
+pub fn close_gate(log: &Log, target: &Row, text: &str) -> Result<(), String> {
+    let why = close_rejects(log, target, text);
     if why.is_empty() {
         return Ok(());
     }
+    let id = &target.id;
     Err(format!(
         "rejected: nothing written — {} — try `fael close {id} \"<cause> → <fix>; guard \\`<dir>/<test-file>\\` \
-or don't <X> because <Y>\"` (MCP: close {{id: \"{id}\", text: \"<cause> → <fix>; guard `<dir>/<test-file>`\"}})",
+or don't <X> because <Y>\"` (MCP: close {{id: \"{id}\", text: \"<cause> → <fix>; guard `<dir>/<test-file>`\"}}) · not a bug? cite the row that settled it: `decision <id>` filed since, or `duplicate of <id>`",
         why.join(" · ")
     ))
 }

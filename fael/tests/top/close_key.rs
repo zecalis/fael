@@ -199,3 +199,71 @@ fn mcp_close_takes_note_as_the_reason() {
     assert!(!err, "{out}");
     assert!(!open_titles(&d, "k:alias").contains("alias target"));
 }
+
+/// An issue that was a question closes on the decision that answered it, one
+/// filed twice on the row it repeats: neither has a cause → fix to write
+/// (fael:01M9H4EP). A decision from before the issue answers nothing.
+#[test]
+fn an_answered_or_duplicate_issue_closes_on_the_row_it_cites() {
+    let d = repo();
+    let old = add(&d, "decision", "older rule on rounding", "k:old");
+    let asked = add(&d, "issue", "which rounding do exports use", "k:asked");
+    let twin = add(&d, "issue", "exports rounding unclear", "k:twin");
+    let by_key = add(&d, "issue", "who signs the export", "k:signer");
+    let answer = add(&d, "decision", "exports round half up", "k:answer");
+
+    for why in [
+        format!("fixed, see decision {old}"),
+        "fixed it".into(),
+        format!("same file as {twin}"),
+        format!("duplicate of {asked}"), // itself
+        "duplicate of 01ZZZZZZZZ".into(),
+    ] {
+        let (ok, _, err) = fael(&d, &["close", &asked, &why]);
+        assert!(!ok && err.contains("close names no fix"), "{why}: {err}");
+    }
+    // the reject teaches both ways out
+    let err = fael(&d, &["close", &asked, "fixed it"]).2;
+    assert!(
+        err.contains("decision <id>") && err.contains("duplicate of <id>"),
+        "{err}"
+    );
+
+    let why = format!("User accepted: half up, decision {}", &answer[..12]);
+    let (ok, _, err) = fael(&d, &["close", &asked, &why]);
+    assert!(ok, "{err}");
+    let (ok, _, err) = fael(&d, &["close", &by_key, "answered: see decision k:answer"]);
+    assert!(ok, "{err}");
+    let (bad, out) = mcp_close(
+        &d,
+        serde_json::json!({"id": twin, "text": format!("Duplicate of {asked} (filed twice)")}),
+    );
+    assert!(!bad, "{out}");
+}
+
+/// A re-filed issue is the same question: the answer may predate its newest
+/// version, and its own older version is no duplicate.
+#[test]
+fn a_refiled_issue_is_judged_by_its_first_version() {
+    let d = repo();
+    let first = add(&d, "issue", "which rounding", "k:first");
+    let answer = add(&d, "decision", "half up", "k:half-up");
+    let (ok, out, err) = fael(
+        &d,
+        &[
+            "add",
+            "issue",
+            "which rounding in exports",
+            "--supersedes",
+            &first,
+            "--files",
+            "src/a.rs",
+        ],
+    );
+    assert!(ok, "{err}");
+    let newest = out.split_whitespace().next().unwrap();
+    let (ok, _, err) = fael(&d, &["close", newest, &format!("duplicate of {first}")]);
+    assert!(!ok && err.contains("close names no fix"), "{err}");
+    let (ok, _, err) = fael(&d, &["close", newest, &format!("decision {answer}")]);
+    assert!(ok, "{err}");
+}

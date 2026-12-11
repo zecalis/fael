@@ -211,6 +211,25 @@ fn close_shape_locks_the_label_table() {
         ("x → y; guard ``fael/a.rs``", true, true),
         // a span with a `/` is a guard whatever it holds, a command too
         ("x → y; guard `scripts/file-size.sh --strict`", true, true),
+        // after the word `guard` a bare path counts: a double-quoted shell
+        // string eats the backticks (fael:01M9H4EP)
+        (
+            "x → y, PR #9; guard tools/builder/src/budget.test.ts",
+            true,
+            true,
+        ),
+        ("x → y; Guard: fael/tests/a.rs:88, (#9)", true, true),
+        (
+            "x → y, guarded by the facts in web/doc-facts.test.ts.",
+            true,
+            true,
+        ),
+        // elsewhere a bare path is talk, and a guard names a file
+        ("x in src/a.rs → y", true, false),
+        ("x → y; guard e2e why-draft; moved src/a.rs", true, false),
+        ("x → y; guard the Dr/Cr rows", true, false),
+        ("x → y; guard https://ci.example/run/a.html", true, false),
+        ("x → y in the safeguard src/a.rs", true, false),
     ];
     for (text, core, guard) in table {
         assert_eq!(close_shape(text), Shape { core, guard }, "{text}");

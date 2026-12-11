@@ -100,14 +100,8 @@ pub fn add_close(
         None => None,
     };
     let target = super::append::resolve_content_id(log, close.0)?.to_string();
-    let target_kind = log
-        .rows
-        .iter()
-        .find(|r| r.id == target)
-        .map(|r| r.kind.clone())
-        .unwrap_or_default();
     crate::add_gate(&row, log, cfg, sup_id.as_deref())?;
-    crate::close_gate(&target, close.1, &target_kind)?;
+    crate::close_gate(log, crate::resolve_row(log, &target)?, close.1)?;
     row.supersedes = sup_id;
     stamp.apply(&mut row);
     let mut close_row = Row::close(&stamp.by, &target, close.1);

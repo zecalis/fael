@@ -306,7 +306,7 @@ pub(crate) fn close_row_as(
         core::Ref::Many(h) => return Err(recall::ambiguous(id, &h)),
         _ => return Err(recall::missing(r, id)),
     };
-    let (target_id, target_kind) = (target.id.clone(), target.kind.clone());
+    let target_id = target.id.clone();
     // c1: a no-op retry (T2 closed, T3 superseded/open head) skips the gate.
     let mut newest = target_id.as_str();
     let mut seen = std::collections::HashSet::from([newest]);
@@ -324,7 +324,7 @@ pub(crate) fn close_row_as(
         || (core::superseded(&log).contains(target_id.as_str())
             && !core::closed(&log).contains(newest));
     if !noop && !force {
-        core::close_gate(&target_id, why, &target_kind)?;
+        core::close_gate(&log, target, why)?;
     }
     let mut warns = phantom_lines(r, &log, None, why, &[id]);
     warns.extend(crate::unmerged::lines(&r.root, why));
