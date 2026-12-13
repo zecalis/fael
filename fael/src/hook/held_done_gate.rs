@@ -54,7 +54,7 @@ pub(crate) fn linked_open<'a>(log: &'a core::Log, linked: &[String]) -> Vec<&'a 
             .find(|r| r.id == *id)
             .map_or_else(|| core::resolve_row(log, id).ok(), Some);
         if let Some(r) = row
-            && r.kind == "issue"
+            && core::is_work(&r.kind)
             && open(log, &r.id)
             && !out.iter().any(|o: &&core::Row| o.id == r.id)
         {
@@ -77,7 +77,7 @@ pub(crate) fn unlinked_open<'a>(
     }
     log.rows
         .iter()
-        .filter(|r| r.kind == "issue" && open(log, &r.id))
+        .filter(|r| core::is_work(&r.kind) && open(log, &r.id))
         .filter(|r| !linked.contains(&r.id))
         .filter(|r| core::overlap(&r.files, files))
         .collect()

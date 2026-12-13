@@ -207,7 +207,7 @@ fn settled_by_row(log: &Log, issue: &Row, text: &str) -> bool {
     }
     let asked = &versions[versions.len() - 1].ts;
     let answers = |r: &Row| r.kind == "decision" && r.ts > *asked;
-    let other = |r: &Row| r.kind == "issue" && versions.iter().all(|v| v.id != r.id);
+    let other = |r: &Row| crate::is_work(&r.kind) && versions.iter().all(|v| v.id != r.id);
     id_tokens(text)
         .into_iter()
         .filter_map(|t| crate::resolve_row(log, t).ok())

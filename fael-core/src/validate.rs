@@ -38,9 +38,10 @@ pub fn validate(row: &Row, cfg: &Config) -> Result<(), String> {
                 .into(),
         );
     }
-    if row.kind != "issue" && row.urgent_value().is_some() {
+    if !crate::is_work(&row.kind) && row.urgent_value().is_some() {
         return Err(
-            "rejected: urgent is for issues — file it as kind issue or drop --urgent".into(),
+            "rejected: urgent is for issues and todos — file it as one of those or drop --urgent"
+                .into(),
         );
     }
     if row.urgent.is_some_and(|u| !u.is_finite()) {

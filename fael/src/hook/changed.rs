@@ -56,7 +56,7 @@ pub(crate) fn files_changed(
     rows.iter()
         // a parked issue (revisit waiting) moves with its files by design
         .filter(|r| {
-            (r.kind == "issue" && !core::row_waiting(r, &day))
+            (core::is_work(&r.kind) && !core::row_waiting(r, &day))
                 || r.key.as_deref().is_some_and(|k| k.ends_with(":handoff"))
         })
         .filter(|r| {
@@ -125,7 +125,7 @@ pub(crate) fn dormant(
     let Some(fh) = r.file_hashes().filter(|fh| !fh.is_empty()) else {
         return false;
     };
-    r.kind != "issue"
+    !core::is_work(&r.kind)
         && r.held().is_none()
         && fh.iter().all(|(f, v)| {
             let (Some(want), Some(target)) = (v.as_str(), resolve(al, root, f)) else {
@@ -280,7 +280,7 @@ pub(crate) fn edit_hint(
         .iter()
         .filter(|(r, tier)| {
             *tier == 0
-                && r.kind == "issue"
+                && core::is_work(&r.kind)
                 && (ask.told.contains(&r.id) || said.iter().any(|s| s.id == r.id))
                 && (ask.session.is_empty() || !own_row(r, ask.session))
         })

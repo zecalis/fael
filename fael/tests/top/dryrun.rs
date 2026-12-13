@@ -181,7 +181,7 @@ fn dry_run_rejects_unknown_kind() {
     );
     assert!(!ok, "{out}");
     assert!(
-        err.contains("kind must be one of decision|issue|note"),
+        err.contains("kind must be one of decision|issue|todo|note"),
         "{err}"
     );
 }

@@ -47,9 +47,7 @@ What moves through it:
 How it behaves:
 
 - **Writing costs no extra turn.** The agent runs `fael add` in the same message as its next tool
-  call. When a turn ends with no tool call left, it can close its reply with `fael
-  decision|issue|note: … [files: …]` lines and fael files them — no turn is stopped or
-  re-prompted.
+  call. No turn is stopped or re-prompted to make it write.
 - **Memory finds them.** When an agent edits a file, the decisions and open bugs about *that file*
   come attached — nobody has to remember to search. Reading or searching brings nothing: the
   rows wait for the edit. Sub-agents too: one starts with an empty context and only a short

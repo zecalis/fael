@@ -122,7 +122,7 @@ pub(crate) fn next(r: &Repo, reader: &str) -> Result<Claimed, String> {
     let dir = r.work_dir();
     let ready: Vec<&core::Row> = core::find(&log, &core::Filter::default())
         .into_iter()
-        .filter(|x| x.kind == "issue")
+        .filter(|x| core::is_work(&x.kind))
         .filter(|x| x.to_who().is_none_or(|t| core::to_matches(t, reader)))
         .filter(|x| !core::row_waiting(x, &day))
         .filter(|x| x.held().is_none_or(|h| h != branch && !alive(r, h)))
@@ -131,7 +131,7 @@ pub(crate) fn next(r: &Repo, reader: &str) -> Result<Claimed, String> {
     let first = core::ranked(ready, Some(reader), |_| 0, core::fresh_ts)
         .into_iter()
         .next()
-        .ok_or("rejected: no ready issue — every open one is held, waiting, linked to an open chunk, or routed to someone else (fael find --kind issue)")?;
+        .ok_or("rejected: no ready issue or todo — every open one is held, waiting, linked to an open chunk, or routed to someone else (fael find --kind issue)")?;
     take(r, &log, &stamp, &branch, &first.id.clone(), false)
 }
 
@@ -144,9 +144,9 @@ fn take(
     force: bool,
 ) -> Result<Claimed, String> {
     let old = core::resolve_row(log, id)?;
-    if old.kind != "issue" {
+    if !core::is_work(&old.kind) {
         return Err(format!(
-            "rejected: {} is a {} — claim takes an open issue",
+            "rejected: {} is a {} — claim takes an open issue or todo",
             old.id, old.kind
         ));
     }

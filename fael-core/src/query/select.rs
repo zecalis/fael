@@ -59,7 +59,7 @@ pub enum UrgentChange {
     Remove,
 }
 
-/// Open issues carrying an urgent number, most urgent first (number asc, id
+/// Open work carrying an urgent number, most urgent first (number asc, id
 /// desc breaks ties). Closed and superseded rows left the queue when they
 /// left every list.
 fn urgent_queue(log: &Log) -> Vec<(f64, &Row)> {
@@ -67,7 +67,7 @@ fn urgent_queue(log: &Log) -> Vec<(f64, &Row)> {
     let mut q: Vec<(f64, &Row)> = log
         .rows
         .iter()
-        .filter(|r| !hide.contains(r.id.as_str()) && r.kind == "issue")
+        .filter(|r| !hide.contains(r.id.as_str()) && crate::is_work(&r.kind))
         .filter_map(|r| r.urgent_value().map(|u| (u, r)))
         .collect();
     q.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| b.1.id.cmp(&a.1.id)));
@@ -86,9 +86,9 @@ pub fn resolve_urgent(log: &Log, opt: &Urgent) -> Result<Option<f64>, String> {
         Urgent::End => Ok(Some(q.last().map_or(1.0, |(u, _)| u + 1.0))),
         Urgent::Before(id) => {
             let t = resolve_row(log, id)?;
-            if t.kind != "issue" {
+            if !crate::is_work(&t.kind) {
                 return Err(format!(
-                    "rejected: the urgent queue holds issues — {id:?} is {}",
+                    "rejected: the urgent queue holds issues and todos — {id:?} is {}",
                     t.kind
                 ));
             }
@@ -128,9 +128,10 @@ pub fn fresh_ts(r: &Row) -> i64 {
 fn kind_rank(r: &Row) -> u8 {
     match r.kind.as_str() {
         "issue" => 0,
-        "decision" => 1,
-        "note" => 2,
-        _ => 3,
+        "todo" => 1,
+        "decision" => 2,
+        "note" => 3,
+        _ => 4,
     }
 }
 

@@ -247,7 +247,7 @@ fn identity_standing(c: &Candidate, st: &core::Stamp, row: &core::Row) -> Option
         return None;
     }
     // a flake re-filed on the same key and files counts on the same row (flake.rs)
-    if row.kind == "issue"
+    if core::is_work(&row.kind)
         && !same_finding(&c.evidence)
         && !(super::flake::is_key(row.key.as_deref()) && super::flake::same_files(&c.evidence))
     {

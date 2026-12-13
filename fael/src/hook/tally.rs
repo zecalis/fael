@@ -155,7 +155,7 @@ pub(super) fn whisper(c: &Ctx, said: &[&core::Row], files: &[String]) -> Option<
     let hits: Vec<&core::Row> = said
         .iter()
         .copied()
-        .filter(|r| matches!(r.kind.as_str(), "decision" | "issue"))
+        .filter(|r| r.kind == "decision" || core::is_work(&r.kind))
         .collect();
     let ids: Vec<&str> = hits.iter().map(|r| r.id.as_str()).collect();
     note(&c.session, &c.repo.root, "reminded", &ids);

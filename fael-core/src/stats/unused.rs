@@ -50,11 +50,11 @@ pub(super) fn unused(parsed: &Parsed, logs: &HashMap<String, Log>) -> Vec<Unused
         .filter(|(k, n)| *n >= UNUSED_PUSHES && !used.contains(k))
         .filter_map(|((repo, id), n)| {
             let log = logs.get(repo)?;
-            // only a decision or issue can score: `in-context` never names a note
+            // only a decision or open work can score: `in-context` never names a note
             let row = log
                 .rows
                 .iter()
-                .find(|r| r.id == id && matches!(r.kind.as_str(), "decision" | "issue"))?;
+                .find(|r| r.id == id && (r.kind == "decision" || crate::is_work(&r.kind)))?;
             let gone = closed(log).contains(id) || superseded(log).contains(id);
             (!gone).then(|| UnusedRow {
                 id: id.to_string(),

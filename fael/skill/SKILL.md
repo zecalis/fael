@@ -24,8 +24,8 @@ In fael itself? `gh issue create -R zecalis/fael`, not a row here.
   - a rule later chunks follow? One decision, `--key <area>:<topic>`, `--files` the 1–2 files that enforce it
   - the user decided it? `--from user`, ask before changing it; unchecked report claim? `--from report`
 - `fael add note "<state the next session needs>" --title "<headline>" --files a,b` — where work stopped, what is half-done
-- `fael close <id> "<why>"` — a fixed issue, a done note, a row the code now says
-- Work for someone else or your next session: `fael add issue "<what to do; how to tell it is done>" --files a,b --to <person|opencode|codex|claude> --key <topic>:handoff`. Handed one? Do it, then `fael close <id> "<what you did, how>"`; the sender reads that
+- `fael close <id> "<why>"` — a fixed issue, a done todo/note, a row the code now says
+- Work left, not broken: `fael add todo "<what to do; how to tell it is done>" --files a,b`; hand on with `--to <person|opencode|codex|claude> --key <topic>:handoff`. Handed one? Do it, then `fael close <id> "<what you did, how>"`; the sender reads that
 - A repeat on your open row's key supersedes it (`fael restore <id>` undoes); `--key` starts a new topic.
 
 A reject ends with `try <call>`: run it.

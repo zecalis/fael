@@ -58,7 +58,7 @@ const COMMANDS: &[(&str, &str)] = &[
 ];
 
 /// `fael decision "…"` is `fael add decision "…"`.
-const KINDS: [&str; 3] = ["decision", "issue", "note"];
+const KINDS: [&str; 4] = ["decision", "issue", "todo", "note"];
 
 /// What agents type for a kind → what the ledger keeps (`bug` → `issue`).
 /// Input only, like the rest of this table — never advertised.

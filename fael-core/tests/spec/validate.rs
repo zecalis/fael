@@ -16,7 +16,7 @@ fn empty_files_rejected() {
 fn undeclared_kind_rejected_with_allowed_list() {
     let e = validate(&row("bug", &["a.rs"]), &Config::default()).unwrap_err();
     assert!(
-        e.starts_with("rejected: kind must be one of decision|issue|note (+ config.kinds)"),
+        e.starts_with("rejected: kind must be one of decision|issue|todo|note (+ config.kinds)"),
         "{e}"
     );
     let cfg = Config {

@@ -69,8 +69,10 @@ pub(crate) fn file(r: &Repo, p: &Path) -> Result<String, String> {
     }
     let body = body.trim().to_string();
     let kind = meta.kind.unwrap_or_else(|| "note".into());
-    if !matches!(kind.as_str(), "note" | "issue" | "decision") {
-        return Err(format!("unknown kind {kind:?} — want note|issue|decision"));
+    if !crate::core::CORE_KINDS.contains(&kind.as_str()) {
+        return Err(format!(
+            "unknown kind {kind:?} — want note|issue|todo|decision"
+        ));
     }
     let title = meta
         .title

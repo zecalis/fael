@@ -64,9 +64,9 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
     ),
     (
         "claim",
-        "mark an open issue held by this branch",
+        "mark an open issue or todo held by this branch",
         "fael claim <id> [--force]
-    (an open issue then shows (held @<branch>) so another agent picks
+    (an open issue or todo then shows (held @<branch>) so another agent picks
      something else; two agents racing for one issue: the first wins, the
      second is told who holds it — --force takes it over, and so does a hold
      whose branch no longer exists; it gates the claim, never your edits;
@@ -74,7 +74,7 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
     ),
     (
         "next",
-        "claim the best free issue and print it",
+        "claim the best free issue or todo and print it",
         "fael next
     (open, not waiting, routed to nobody or to you, not held by a live branch;
      yours first, then urgent, then newest; an issue routed to someone else or

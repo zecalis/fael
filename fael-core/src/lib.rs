@@ -90,7 +90,14 @@ pub use validate::{
 };
 
 /// Core kinds with fixed meaning; a repo adds more through `Config::kinds`.
-pub const CORE_KINDS: [&str; 3] = ["decision", "issue", "note"];
+pub const CORE_KINDS: [&str; 4] = ["decision", "issue", "todo", "note"];
+
+/// Open work someone has to finish — a defect (`issue`) or anything else left
+/// to do (`todo`). Both are claimed, ranked, asked at the edit and never go
+/// dormant; defect stats and the fix-evidence close gate stay `issue` only.
+pub fn is_work(kind: &str) -> bool {
+    matches!(kind, "issue" | "todo")
+}
 /// Hard cap on one serialised row, in bytes (Thai is 3 bytes/char).
 pub const ROW_BYTES_MAX: usize = 10 * 1024;
 pub const KEY_MAX: usize = 64;

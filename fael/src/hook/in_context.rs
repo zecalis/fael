@@ -33,7 +33,7 @@ impl Outbox {
             .iter()
             .filter(|(r, tier)| {
                 *tier == 0
-                    && matches!(r.kind.as_str(), "decision" | "issue" | "note")
+                    && (matches!(r.kind.as_str(), "decision" | "note") || core::is_work(&r.kind))
                     && seen.contains(r.id.as_str())
                     && !seen.contains(&format!("@{}", r.id))
             })
