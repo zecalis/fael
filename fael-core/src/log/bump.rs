@@ -102,9 +102,10 @@ pub fn bump_row(
         }
     };
     // the queue holds issues — the check `validate` runs on an add row
-    if old.kind != "issue" && ev.urgent.is_some() {
+    if !crate::is_work(&old.kind) && ev.urgent.is_some() {
         return Err(
-            "rejected: urgent is for issues — file it as kind issue or drop --urgent".into(),
+            "rejected: urgent is for issues and todos — file it as one of those or drop --urgent"
+                .into(),
         );
     }
     // bump = checked, still true: a relayed claim stops being one

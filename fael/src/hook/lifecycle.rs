@@ -36,7 +36,7 @@ fn changed_files(
     al: &core::Aliases,
     blobs: &mut Blobs,
 ) -> Vec<String> {
-    if w.kind == "issue" || w.held().is_some() {
+    if core::is_work(&w.kind) || w.held().is_some() {
         return vec![];
     }
     let Some(fh) = w.file_hashes() else {
@@ -99,8 +99,13 @@ pub(super) fn lines(l: &core::stats::Lifecycle) -> Vec<String> {
     for (kind, s) in [
         ("decision", &l.decision),
         ("issue", &l.issue),
+        ("todo", &l.todo),
         ("note", &l.note),
     ] {
+        // a repo with no todo yet keeps its three lines
+        if kind == "todo" && *s == Default::default() {
+            continue;
+        }
         out.push(format!(
             "  {kind}: live {} · held {} · dormant {} · retired {}",
             s.live, s.held, s.dormant, s.retired

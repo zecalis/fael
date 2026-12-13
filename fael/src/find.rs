@@ -96,7 +96,7 @@ pub(crate) fn find(a: &Args, text: Option<&String>) -> Result<(), String> {
         false => format!("{base} --offset {n}"),
     };
     // issues also carry the git-proven marks: `(merged)`, `(files changed since)`, `[Gone]`
-    let is_issue = f.kind.as_deref() == Some("issue") && !a.has("json");
+    let is_issue = f.kind.as_deref().is_some_and(core::is_work) && !a.has("json");
     let (branch_of, gone) = issue::marks(&r, &log, is_issue, &rows, branch_of);
     let (shown, text) = show(
         a,

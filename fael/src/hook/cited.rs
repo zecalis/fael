@@ -64,7 +64,9 @@ pub(crate) fn named_open(log: &crate::core::Log, text: &str) -> Vec<String> {
     let open: Vec<&str> = log
         .rows
         .iter()
-        .filter(|r| r.kind == "issue" && r.id.len() == ID_LEN && !hide.contains(r.id.as_str()))
+        .filter(|r| {
+            crate::core::is_work(&r.kind) && r.id.len() == ID_LEN && !hide.contains(r.id.as_str())
+        })
         .map(|r| r.id.as_str())
         .collect();
     let mut out = vec![];

@@ -140,7 +140,7 @@ fn find_inner(a: &Value, r: &Repo) -> Result<(String, Vec<String>), String> {
         ));
     } else {
         // issues also carry the git-proven marks, like the CLI list
-        let is_issue = f.kind.as_deref() == Some("issue");
+        let is_issue = f.kind.as_deref().is_some_and(core::is_work);
         let (branch_of, gone) = crate::find::issue::marks(r, &log, is_issue, &rows, branch_of);
         let page = match full {
             true => core::render_full_page(&log, &rows, budget, cut),

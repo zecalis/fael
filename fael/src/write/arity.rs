@@ -29,14 +29,14 @@ pub(crate) fn explain(argv: &[String], e: String) -> String {
                 .one("title")
                 .map_or("<≤15-word headline>".to_string(), String::from);
             return format!(
-                "rejected: wrong arguments for \"add\" — add needs a kind first (decision, issue or note); retype: fael add decision|issue|note \"<text>\" --title \"{title}\"{files}"
+                "rejected: wrong arguments for \"add\" — add needs a kind first (decision, issue, todo or note); retype: fael add decision|issue|todo|note \"<text>\" --title \"{title}\"{files}"
             );
         }
     };
     let text = words.join(" ");
     let (why, text) = match (kind, words.len()) {
         ("<kind>", _) => (
-            "add needs a kind first (decision, issue or note)",
+            "add needs a kind first (decision, issue, todo or note)",
             text.replace('"', "\\\""),
         ),
         (_, 0) => ("add needs the text after the kind", "<text>".into()),
@@ -84,7 +84,7 @@ mod tests {
     fn bare_add_prints_retype_line() {
         let got = run("add");
         assert!(
-            got.contains("fael add decision|issue|note \"<text>\" --title"),
+            got.contains("fael add decision|issue|todo|note \"<text>\" --title"),
             "{got}"
         );
         assert!(got.contains("--files <files>"), "{got}");

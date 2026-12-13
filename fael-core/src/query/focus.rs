@@ -76,7 +76,7 @@ pub fn on_work<'a>(focus: &Focus, rows: &[&'a Row], prefixes: &[String]) -> Vec<
         .collect();
     rows.iter()
         .copied()
-        .filter(|r| r.kind == "issue")
+        .filter(|r| crate::is_work(&r.kind))
         .filter(|r| {
             r.branch() == Some(branch)
                 || r.key.as_deref().is_some_and(|k| focus.keys.contains(k))
@@ -239,7 +239,8 @@ pub fn bucket(r: &Row, tier: usize, focus: &Focus) -> Bucket {
     let now_branch = r
         .branch()
         .is_some_and(|b| focus.branch.as_deref() == Some(b));
-    if (r.kind == "issue" && tier == 0) || r.urgent_value().is_some() || now_key || now_branch {
+    if (crate::is_work(&r.kind) && tier == 0) || r.urgent_value().is_some() || now_key || now_branch
+    {
         return Bucket::Now;
     }
     if tier == 0 {

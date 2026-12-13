@@ -50,6 +50,7 @@ mod row_shown;
 mod state_dir_guard;
 mod store_default;
 mod synonyms;
+mod todo;
 mod upgrade_channel;
 mod verify;
 mod write_replay;

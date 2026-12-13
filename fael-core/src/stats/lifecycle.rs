@@ -23,6 +23,9 @@ pub struct States {
 pub struct Lifecycle {
     pub decision: States,
     pub issue: States,
+    /// absent until the repo files its first todo
+    #[serde(skip_serializing_if = "is_default")]
+    pub todo: States,
     pub note: States,
     /// issues filed `from: report` that are closed — audit accuracy, read later
     #[serde(skip_serializing_if = "is_zero")]
@@ -31,6 +34,10 @@ pub struct Lifecycle {
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+fn is_default(s: &States) -> bool {
+    *s == States::default()
 }
 
 impl Lifecycle {
@@ -74,6 +81,7 @@ pub fn lifecycle(log: &Log, held: &HashSet<String>) -> Lifecycle {
         let t = match r.kind.as_str() {
             "decision" => &mut out.decision,
             "issue" => &mut out.issue,
+            "todo" => &mut out.todo,
             "note" => &mut out.note,
             _ => continue,
         };

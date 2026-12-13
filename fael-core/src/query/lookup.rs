@@ -143,7 +143,7 @@ pub fn query<'a>(log: &'a Log, f: &Filter, cfg: &Config) -> (Vec<&'a Row>, usize
     };
     // issues ready to work first, those waiting on a revisit after — stable,
     // so each half keeps its rank (the vela "WHEN: …" issues mixed in)
-    let rows = if f.kind.as_deref() == Some("issue") {
+    let rows = if f.kind.as_deref().is_some_and(crate::is_work) {
         let day = super::revisit::today();
         let (wait, ready): (Vec<_>, Vec<_>) = rows
             .into_iter()

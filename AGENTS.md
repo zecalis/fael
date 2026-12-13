@@ -62,7 +62,7 @@ A change to what the agent sees re-blesses `fael/tests/hook/replay.rs` (`FAEL_BL
 **Log as you work. Do not wait to be asked.** Use Fael MCP when available, else the CLI:
 
 ```text
-fael add decision|issue|note "..." --title "<≤15-word headline>" --files <files>
+fael add decision|issue|todo|note "..." --title "<≤15-word headline>" --files <files>
 fael find [text] [--files ...] [--key ...]
 fael close <id> "..."
 ```
@@ -71,6 +71,7 @@ What to record:
 
 * **issue** — broken, inconsistent, or likely to break. Add it immediately, even
   mid-task; close it when fixed.
+* **todo** — work still to do that is not a defect; close it when done. Needs a released binary with `todo`.
 * **decision** — an agreed/locked choice not already in code or the plan, including why.
 * **note** — what the next session needs, especially unfinished work or handoff state.
 
