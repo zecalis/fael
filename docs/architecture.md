@@ -290,7 +290,7 @@ Ids are accepted as a unique prefix and printed at the shortest length that stay
 `.fael/config.toml` — every field is optional:
 
 ```toml
-kinds = ["risk"]              # extra kinds on top of decision/issue/note
+kinds = ["risk"]              # extra kinds on top of decision/issue/todo/note
 key_domains = ["auth", "db"]  # first key segment; outside the list = warning, never a reject
 resolve = true                # follow renames (git log -M + fael mv rows); false = match files[] literally
 store = "local"               # the only value (journal only, the default); "tracked" is rejected — share with fael sync or copy rows in with fael import <path>

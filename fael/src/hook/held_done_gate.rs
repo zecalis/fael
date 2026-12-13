@@ -66,7 +66,8 @@ pub(crate) fn linked_open<'a>(log: &'a core::Log, linked: &[String]) -> Vec<&'a 
 
 /// Open unlinked issues naming a file of `files`, whenever filed — an older one
 /// on the same files is as unfinished as one filed this run. Ledger order, so the
-/// warn reads oldest first.
+/// warn reads oldest first. `issue` only: each line offers `chunk edit --issue`,
+/// and fael crew links nothing else yet.
 pub(crate) fn unlinked_open<'a>(
     log: &'a core::Log,
     files: &[String],
@@ -77,7 +78,7 @@ pub(crate) fn unlinked_open<'a>(
     }
     log.rows
         .iter()
-        .filter(|r| core::is_work(&r.kind) && open(log, &r.id))
+        .filter(|r| r.kind == "issue" && open(log, &r.id))
         .filter(|r| !linked.contains(&r.id))
         .filter(|r| core::overlap(&r.files, files))
         .collect()
@@ -237,12 +238,15 @@ mod tests {
         let linked = issue("01LINK0000000000000000000001", "src/a.rs");
         let fresh = issue("01FRESH000000000000000000001", "src/a.rs");
         let other = issue("01OTHER000000000000000000001", "src/b.rs");
+        let mut todo = issue("01TODO0000000000000000000001", "src/a.rs");
+        todo.kind = "todo".into();
         let log = Log {
-            rows: vec![linked.clone(), fresh.clone(), other.clone()],
+            rows: vec![linked.clone(), fresh.clone(), other.clone(), todo.clone()],
             ..Log::default()
         };
         let files = vec!["src/a.rs".to_string()];
         let warn = warn_text(&log, &files, std::slice::from_ref(&linked.id));
+        assert!(!warn.contains(&todo.id), "crew cannot link a todo: {warn}");
         assert!(warn.contains(&fresh.id), "{warn}");
         assert!(warn.contains("fael find"), "{warn}");
         assert!(!warn.contains(&linked.id), "linked stays out: {warn}");
