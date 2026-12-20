@@ -169,7 +169,7 @@ pub(super) fn problems(
 /// A note whose end is not its branch's merge: it carries a `revisit`, or it
 /// is a plan's `*:handoff` (the next chunk reads it after this one merges).
 fn waits_past_merge(row: &core::Row) -> bool {
-    row.revisit.is_some() || row.key.as_deref().is_some_and(|k| k.ends_with(":handoff"))
+    row.revisit.is_some() || core::is_handoff(row)
 }
 
 /// Pure half of `problems`: the earliest PR merged at/after the row's birth

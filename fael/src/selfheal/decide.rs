@@ -14,7 +14,8 @@ use super::burst::burst;
 use super::evidence::{
     Candidate, Evidence, KeyRel, NameRel, Rel, observe, open_rows, same_finding,
 };
-use super::render::{Heal, render};
+use super::handoff;
+use super::render::{Heal, name_the_replaced, render};
 use crate::core;
 
 /// What self-heal decided — the settled outcome, before any words are printed.
@@ -31,17 +32,29 @@ pub(crate) enum Verdict {
     /// (d) the text names several: file the row, name them all.
     TextHold { targets: Vec<String> },
     /// (c) the caller's key is the topic's identity: one of my own rows.
-    KeyAct { target: String, also: Vec<String> },
+    /// `kind` is the replaced row's own (a hand-off slot crosses note and todo).
+    KeyAct {
+        target: String,
+        kind: String,
+        also: Vec<String>,
+    },
     /// (c) an issue sharing the key is a different finding — kept and named.
     KeyIssueKept { targets: Vec<String> },
     /// (c) the key's row belongs to another writer — kept and named, and
-    /// lower rules must not pick instead.
-    KeyOtherWriter { target: String },
+    /// lower rules must not pick instead. `kind` is that row's own.
+    KeyOtherWriter { target: String, kind: String },
+    /// (c) a hand-off slot row of mine that a todo must not replace: another
+    /// branch's, or addressed to someone else (`why`) — kept and named.
+    KeyKept {
+        target: String,
+        kind: String,
+        why: String,
+    },
     /// (c) several rows share kind + key: file the row, name them all.
     KeyMany { targets: Vec<String> },
     /// (c) the key's row was filed in the same burst — file both and name it:
     /// parallel adds share a key without replacing each other.
-    KeyBurst { target: String },
+    KeyBurst { target: String, kind: String },
     /// The files hold: one or more open notes of mine on this branch
     /// overlapping these files — file the row, name them all. Shared files
     /// are related, not proof of a replacement, so this never acts.
@@ -101,23 +114,6 @@ pub(crate) fn evaluate(
         verdict,
         heal: h,
         evidence,
-    }
-}
-
-/// A self-heal supersede names what it replaced and how to undo it (a row on
-/// the same key can be another topic): only fael's own line — a caller's flag chose.
-fn name_the_replaced(log: &core::Log, w: &core::Abbrev, h: &mut Heal) {
-    let (Some(t), Some(first)) = (h.supersedes.as_deref(), h.notes.first_mut()) else {
-        return;
-    };
-    if let Some(old) = log.rows.iter().find(|r| r.id == t)
-        && first.starts_with("superseded ")
-    {
-        first.push_str(&format!(
-            " — was \"{}\"; wrong one? fael restore {}",
-            old.display_title(),
-            w.short(t)
-        ));
     }
 }
 
@@ -243,11 +239,17 @@ fn explicit_standing(c: &Candidate) -> Option<Standing> {
 /// as a substitute. Auto-key (e) never reaches here: it runs after `heal`, so a
 /// key the caller did not write can't close a row.
 fn identity_standing(c: &Candidate, st: &core::Stamp, row: &core::Row) -> Option<Standing> {
-    if row.key.is_none() || c.evidence.key != KeyRel::Same || c.evidence.kind != Rel::Same {
+    if row.key.is_none() || c.evidence.key != KeyRel::Same {
+        return None;
+    }
+    // a hand-off key is one slot for a note or a todo (handoff.rs)
+    let slot = handoff::slot(row, c.row);
+    if c.evidence.kind != Rel::Same && !slot {
         return None;
     }
     // a flake re-filed on the same key and files counts on the same row (flake.rs)
     if core::is_work(&row.kind)
+        && !slot
         && !same_finding(&c.evidence)
         && !(super::flake::is_key(row.key.as_deref()) && super::flake::same_files(&c.evidence))
     {
@@ -324,13 +326,23 @@ fn identity(cands: &[Candidate], st: &core::Stamp, row: &core::Row) -> Option<Ve
     match hits.as_slice() {
         [one] if one.row.by == st.by && burst(one.row, row) => Some(Verdict::KeyBurst {
             target: one.row.id.clone(),
+            kind: one.row.kind.clone(),
         }),
-        [one] if one.row.by == st.by => Some(Verdict::KeyAct {
-            target: one.row.id.clone(),
-            also: also_if_note(cands, row, &one.row.id),
+        [one] if one.row.by == st.by => Some(match handoff::kept(one, row) {
+            Some(why) => Verdict::KeyKept {
+                target: one.row.id.clone(),
+                kind: one.row.kind.clone(),
+                why,
+            },
+            None => Verdict::KeyAct {
+                target: one.row.id.clone(),
+                kind: one.row.kind.clone(),
+                also: also_if_note(cands, row, &one.row.id),
+            },
         }),
         [one] => Some(Verdict::KeyOtherWriter {
             target: one.row.id.clone(),
+            kind: one.row.kind.clone(),
         }),
         many @ [_, ..] => Some(Verdict::KeyMany { targets: ids(many) }),
         [] => None,

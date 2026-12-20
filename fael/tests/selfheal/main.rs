@@ -7,6 +7,7 @@
 
 mod autokey;
 mod corpus;
+mod handoff;
 mod key;
 mod note;
 mod policy;

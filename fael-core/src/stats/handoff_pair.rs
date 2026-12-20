@@ -31,10 +31,7 @@ fn session_clients(parsed: &Parsed) -> HashMap<&str, &str> {
 fn handoff_ids(logs: &HashMap<String, Log>) -> HashMap<&str, HashSet<&str>> {
     logs.iter()
         .map(|(repo, log)| {
-            let h = log
-                .rows
-                .iter()
-                .filter(|r| r.key.as_deref().is_some_and(|k| k.ends_with(":handoff")));
+            let h = log.rows.iter().filter(|r| crate::is_handoff(r));
             (repo.as_str(), h.map(|r| r.id.as_str()).collect())
         })
         .collect()

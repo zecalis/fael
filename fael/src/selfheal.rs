@@ -58,6 +58,7 @@ mod burst;
 mod decide;
 mod evidence;
 mod flake;
+mod handoff;
 mod render;
 
 pub(crate) use decide::{Evaluated, evaluate};

@@ -63,14 +63,11 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     let all: Vec<&core::Row> = core::find(&c.log, &core::Filter::default());
     let f = core::Focus::from_rows(branch.as_deref(), &all);
     focus::write(&c.session, &c.repo.root, &f);
-    let shown = start_rows(&all, &f, &reader, e.client.as_deref());
-    let body = crate::journal::tag(
-        core::render(&c.log, &shown, c.repo.cfg.kickoff_tokens),
-        &c.tags,
-    );
+    let (shown, lead) = start_rows(&all, &f, &reader, e.client.as_deref());
+    let (text, n) = brief_text(&c.log, &shown, lead, c.repo.cfg.kickoff_tokens);
+    let body = crate::journal::tag(text, &c.tags);
     // like the read/edit push: usage counts only the ids render actually
     // said — rows the budget cut off never reached any context
-    let n = body.lines().filter(|l| l.starts_with("- [")).count();
     let said = &shown[..n.min(shown.len())];
     let mut ids: Vec<String> = said.iter().map(|r| r.id.clone()).collect();
     let keys: Vec<String> = ids.clone();
@@ -134,21 +131,47 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     r
 }
 
+/// The brief and how many of `rows` it says. The first-ranked hand-off of
+/// this branch (`lead`) comes whole, like `find <id>`, the rest as title
+/// lines — all inside `budget`. A body that does not fit is never cut: the
+/// title-only brief stands, and so does it when the body leaves the first
+/// title no room. The count comes from what was rendered, never from a
+/// line of body text (a body line is indented, and not counted anyway).
+fn brief_text(log: &core::Log, rows: &[&core::Row], lead: bool, budget: usize) -> (String, usize) {
+    let titles = |t: String| {
+        let n = t.lines().filter(|l| l.starts_with("- [")).count();
+        (t, n)
+    };
+    if !lead {
+        return titles(core::render(log, rows, budget));
+    }
+    let whole = core::render_full(log, &rows[..1], budget);
+    let used = core::est_tokens(&whole);
+    if used <= budget {
+        let (rest, n) = titles(core::render(log, &rows[1..], budget - used));
+        if core::est_tokens(&format!("{whole}{rest}")) <= budget {
+            return (format!("{whole}{rest}"), 1 + n);
+        }
+    }
+    titles(core::render(log, rows, budget))
+}
+
 /// The rows session start hands over, ranked: open hand-offs (`:handoff`
 /// key) of this branch's work — filed on the start branch or carrying a
-/// Focus key — then open rows `to` this reader. `client` is the agent's own
-/// name (`opencode`, `codex`, `claude`): a row `--to opencode` reaches every
-/// OpenCode session in the repo, whoever runs it.
+/// Focus key — then open rows `to` this reader; the flag says the first row
+/// is a hand-off. `client` is the agent's own name (`opencode`, `codex`,
+/// `claude`): a row `--to opencode` reaches every OpenCode session in the
+/// repo, whoever runs it.
 fn start_rows<'a>(
     all: &[&'a core::Row],
     f: &core::Focus,
     reader: &str,
     client: Option<&str>,
-) -> Vec<&'a core::Row> {
+) -> (Vec<&'a core::Row>, bool) {
     let handoff = |r: &core::Row| {
-        let key = r.key.as_deref().filter(|k| k.ends_with(":handoff"));
-        key.is_some_and(|k| f.keys.contains(k))
-            || (key.is_some() && r.branch().is_some() && r.branch() == f.branch.as_deref())
+        core::is_handoff(r)
+            && (r.key.as_deref().is_some_and(|k| f.keys.contains(k))
+                || (r.branch().is_some() && r.branch() == f.branch.as_deref()))
     };
     let mine = |r: &core::Row| {
         r.to_who().is_some_and(|t| {
@@ -157,13 +180,14 @@ fn start_rows<'a>(
     };
     let rank = |rows: Vec<&'a core::Row>| core::ranked(rows, Some(reader), |_| 0, core::fresh_ts);
     let mut out = rank(all.iter().copied().filter(|r| handoff(r)).collect());
+    let lead = !out.is_empty();
     out.extend(rank(
         all.iter()
             .copied()
             .filter(|r| !handoff(r) && mine(r))
             .collect(),
     ));
-    out
+    (out, lead)
 }
 
 /// The held chunk's line, then its inbox line. The chunk line is never cut, the

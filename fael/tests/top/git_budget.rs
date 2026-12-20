@@ -85,6 +85,10 @@ fn spawns_in(d: &Path, cwd: &Path, args: &[&str], stdin: &str) -> Vec<String> {
         .env("PATH", path)
         .env("FAEL_STATE_DIR", d.join(".state"))
         .env("TMPDIR", tmp)
+        // TMPDIR moved, so `d` is no scratch repo to session-start: without a HOME
+        // of its own its wiring self-heal writes this branch's skills into the real one
+        .env("HOME", d.join(".home"))
+        .env("FAEL_NO_AUTO_UPDATE", "1")
         .env_remove("CLAUDE_CODE_SESSION_ID")
         .env_remove("FAEL_SESSION")
         .args(args)

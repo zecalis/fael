@@ -232,6 +232,7 @@ fn keyless_rows_never_act_by_key() {
                 Verdict::KeyAct { .. }
                     | Verdict::KeyMany { .. }
                     | Verdict::KeyOtherWriter { .. }
+                    | Verdict::KeyKept { .. }
                     | Verdict::KeyIssueKept { .. }
             ),
             "seed {SEED:#x} case {n}: keyless row reached {v:?}"
@@ -277,6 +278,7 @@ fn hold_and_kept_open_supersede_nothing() {
                 | Verdict::FilesMany { .. }
                 | Verdict::KeyIssueKept { .. }
                 | Verdict::KeyOtherWriter { .. }
+                | Verdict::KeyKept { .. }
         ) {
             let h = evaluate(&log, &st, &row, None, core::CrossKey::Warn).heal;
             assert_eq!(
@@ -335,7 +337,7 @@ fn same_burst_key_match_holds_and_an_old_one_acts() {
     // 700 ms later: one burst, file both and name the first
     let open = open_rows(&log);
     match decide(&log, &open, &st, &new(2, "2026-10-07T00:00:01.200Z"), None) {
-        Verdict::KeyBurst { target } => assert_eq!(target, log.rows[0].id),
+        Verdict::KeyBurst { target, .. } => assert_eq!(target, log.rows[0].id),
         v => panic!("burst acted: {v:?}"),
     }
     // 30 s later: a replacement, supersede as before

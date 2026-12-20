@@ -55,10 +55,7 @@ pub(crate) fn files_changed(
     let day = core::today();
     rows.iter()
         // a parked issue (revisit waiting) moves with its files by design
-        .filter(|r| {
-            (core::is_work(&r.kind) && !core::row_waiting(r, &day))
-                || r.key.as_deref().is_some_and(|k| k.ends_with(":handoff"))
-        })
+        .filter(|r| (core::is_work(&r.kind) && !core::row_waiting(r, &day)) || core::is_handoff(r))
         .filter(|r| {
             r.file_hashes()
                 .filter(|fh| !fh.is_empty())
@@ -114,7 +111,8 @@ pub(crate) fn moved(
 /// restamps `fh`, so "no bump since" needs no event scan. An open issue is a
 /// to-do, not a claim the code can outgrow — it keeps the edit ask and the
 /// `(changed)` label instead — and a claimed row (`held`) is someone's work in
-/// progress: neither is ever dormant.
+/// progress: neither is ever dormant. Nor is a hand-off of any kind: files
+/// changing after it is the normal case (a commit) — state, not a claim.
 pub(crate) fn dormant(
     r: &core::Row,
     root: &Path,
@@ -126,6 +124,7 @@ pub(crate) fn dormant(
         return false;
     };
     !core::is_work(&r.kind)
+        && !core::is_handoff(r)
         && r.held().is_none()
         && fh.iter().all(|(f, v)| {
             let (Some(want), Some(target)) = (v.as_str(), resolve(al, root, f)) else {

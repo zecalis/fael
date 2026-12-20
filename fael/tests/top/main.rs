@@ -38,6 +38,7 @@ mod kickoff_files_changed;
 mod kickoff_merged;
 mod kickoff_plan;
 mod mcp_unstamped;
+mod next_handoff;
 mod paging;
 mod preset;
 mod preset_matrix;
