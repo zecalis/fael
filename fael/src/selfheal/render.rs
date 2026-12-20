@@ -56,11 +56,10 @@ pub(crate) fn render(
             "open rows {} are named in the text — kept all; pass --supersedes <id> to replace one",
             id_list(targets, w)
         )),
-        Verdict::KeyAct { target, also } => {
+        Verdict::KeyAct { target, kind, also } => {
             let mut notes = vec![format!(
-                "superseded {} (open {}, same key {k})",
-                short(target),
-                row.kind
+                "superseded {} (open {kind}, same key {k})",
+                short(target)
             )];
             also_line(also, w, &mut notes);
             Heal {
@@ -73,18 +72,20 @@ pub(crate) fn render(
             "open issue {} uses key {k} — kept open (a different finding)",
             id_list(targets, w)
         )),
-        Verdict::KeyOtherWriter { target } => kept(format!(
-            "open {} {} uses key {k} (another writer) — kept open",
-            row.kind,
+        Verdict::KeyOtherWriter { target, kind } => kept(format!(
+            "open {kind} {} uses key {k} (another writer) — kept open",
+            short(target)
+        )),
+        Verdict::KeyKept { target, kind, why } => kept(format!(
+            "open {kind} {} uses key {k} ({why}) — kept open; pass --supersedes <id> to replace it",
             short(target)
         )),
         Verdict::KeyMany { targets } => kept(format!(
             "open rows {} already use key {k} — kept all; pass --supersedes <id> to replace one",
             id_list(targets, w)
         )),
-        Verdict::KeyBurst { target } => kept(format!(
-            "open {} {} already uses key {k} — filed a moment ago, kept both; pass --supersedes <id> to replace it",
-            row.kind,
+        Verdict::KeyBurst { target, kind } => kept(format!(
+            "open {kind} {} already uses key {k} — filed a moment ago, kept both; pass --supersedes <id> to replace it",
             short(target)
         )),
         Verdict::FilesMany { targets } => kept(format!(
@@ -99,6 +100,23 @@ pub(crate) fn render(
             source: None,
             notes: vec![],
         },
+    }
+}
+
+/// A self-heal supersede names what it replaced and how to undo it (a row on
+/// the same key can be another topic): only fael's own line — a caller's flag chose.
+pub(super) fn name_the_replaced(log: &core::Log, w: &core::Abbrev, h: &mut Heal) {
+    let (Some(t), Some(first)) = (h.supersedes.as_deref(), h.notes.first_mut()) else {
+        return;
+    };
+    if let Some(old) = log.rows.iter().find(|r| r.id == t)
+        && first.starts_with("superseded ")
+    {
+        first.push_str(&format!(
+            " — was \"{}\"; wrong one? fael restore {}",
+            old.display_title(),
+            w.short(t)
+        ));
     }
 }
 
@@ -117,6 +135,7 @@ impl Verdict {
             Verdict::KeyOtherWriter { .. } => "KeyOtherWriter",
             Verdict::KeyMany { .. } => "KeyMany",
             Verdict::KeyBurst { .. } => "KeyBurst",
+            Verdict::KeyKept { .. } => "KeyKept",
             Verdict::FilesMany { .. } => "FilesMany",
             Verdict::CrossKey { inner, .. } => inner.name(),
             Verdict::Noop => "Noop",
@@ -129,7 +148,8 @@ impl Verdict {
             Verdict::FlagRescued { target }
             | Verdict::TextAct { target, .. }
             | Verdict::KeyAct { target, .. }
-            | Verdict::KeyOtherWriter { target } => Some(target),
+            | Verdict::KeyOtherWriter { target, .. }
+            | Verdict::KeyKept { target, .. } => Some(target),
             Verdict::CrossKey { inner, .. } => inner.target(),
             _ => None,
         }

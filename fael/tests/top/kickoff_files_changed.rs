@@ -84,10 +84,11 @@ fn kickoff_marks_handoff_when_code_moved() {
     let l = line(&out, "handoff before the fix");
     assert!(l.ends_with("(files changed since)"), "{out}");
     assert!(!l.contains("@("), "bare suffix, never `@(...)`: {out}");
-    // every file changed: dormant, out of kickoff
+    // every file changed: a hand-off never goes dormant, it keeps the label
     std::fs::write(d.join("keep.rs"), "moved\n").unwrap();
     let out = fael(&d, &["kickoff", "plan:demo"]);
-    assert!(!out.contains("handoff before the fix"), "{out}");
+    let l = line(&out, "handoff before the fix");
+    assert!(l.ends_with("(files changed since)"), "{out}");
 }
 
 #[test]

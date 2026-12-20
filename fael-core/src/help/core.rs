@@ -29,7 +29,8 @@ const CORE: &[(&str, &str)] = &[
      or of every session of the agent client named `who` (opencode, codex,
      claude); fael next claims yours first. The receipt prints the line to paste to them and,
      for a client, the headless command that starts it on the row (printed, never run);
-     key it `<topic>:handoff` and `fael stats` counts it when picked up; the receiver closes it
+     key it `<topic>:handoff` and `fael stats` counts it when picked up (saving again as a note or
+     todo from the same branch replaces yours); the receiver closes it
      with how it went (fael close <id> \"...\") and the sender reads that on the closed row;
      working an open issue? fael claim <id> first — others then see (held @<branch>), never a lock;
      a topic list (; / ·), a long text with no --title, or a plan key off the handoff

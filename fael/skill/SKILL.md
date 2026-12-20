@@ -25,7 +25,7 @@ In fael itself? `gh issue create -R zecalis/fael`, not a row here.
   - the user decided it? `--from user`, ask before changing it; unchecked report claim? `--from report`
 - `fael add note "<state the next session needs>" --title "<headline>" --files a,b` — where work stopped, what is half-done
 - `fael close <id> "<why>"` — a fixed issue, a done todo/note, a row the code now says
-- Work left, not broken: `fael add todo "<what to do; how to tell it is done>" --files a,b`; hand on with `--to <person|opencode|codex|claude> --key <topic>:handoff`. Handed one? Do it, then `fael close <id> "<what you did, how>"`; the sender reads that
+- Work left, not broken: `fael add todo "<what to do; how to tell it is done>" --files a,b`; hand on with `--to <person|opencode|codex|claude> --key <topic>:handoff` (skill: fael-handoff). Handed one? Do it, then `fael close <id> "<what you did, how>"`; the sender reads that
 - A repeat on your open row's key supersedes it (`fael restore <id>` undoes); `--key` starts a new topic.
 
 A reject ends with `try <call>`: run it.
@@ -33,5 +33,5 @@ A reject ends with `try <call>`: run it.
 Each row is read months later with no chat: one or two standalone sentences, one topic (a `;`/`·` list is rejected),
 with a ≤15-word `--title` (count first: required past 60 words/400 chars).
 `--files` names the paths or anchor `fael find` showed — never invent one; default: this session's edited files.
-Type an id only once this session's `fael find` or `add` printed it — never from memory.
+Type an id only once this session's `fael find` or `add` printed it.
 - Vault (<git-common-dir>/fael/vault): only open rows as .md: Read/grep; inbox/ via fael vault ingest.

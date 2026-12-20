@@ -83,7 +83,8 @@ Planning rides the existing `key` and `files` fields — no new field, no format
   about; a handoff note lists only the anchor and the PLAN path, so reading code never
   re-pushes it.
 - `plan:<name>:handoff` — the plan's handoff note. One key per plan: each chunk's note
-  supersedes the last by self-heal identity (same kind, key and writer). A chunk run in
+  supersedes the last by self-heal identity (same key and writer; a note or a todo, one slot —
+  a todo-involved replace also needs the same branch). A chunk run in
   parallel with another open chunk of the same plan (another worktree) writes its note under
   `plan:<name>:chunk-<n>` instead — on the shared key it would supersede the other's handoff.
 - `plan:<name>:chunk-<n>` — a row about chunk `n`, the chunk it was filed in. The `n` is a
@@ -214,7 +215,7 @@ No `v` bump, the same degrade as restore: readers at or after the carrier rule s
 
 ## Row state
 
-Derived, never written. A reader that checks files may call an open decision or note *dormant* when its `fh` map is non-empty and every stamped file exists and hashes differently now; a bare bump (new `fh`) revives it. Missing, unreadable or unstamped files mean unknown, so the row stays live. Readers without disk access ignore this.
+Derived, never written. A reader that checks files may call an open decision or note *dormant* when its `fh` map is non-empty and every stamped file exists and hashes differently now; a bare bump (new `fh`) revives it. Missing, unreadable or unstamped files mean unknown, so the row stays live; a row keyed `*:handoff` is never dormant. Readers without disk access ignore this.
 
 ## Machine JSON (frozen ledger/1, contract 5d)
 

@@ -109,8 +109,17 @@ fn not_a_chunk(r: &Repo, log: &core::Log, id: &str) -> Result<(), String> {
     ))
 }
 
+/// A hand-off filed on a branch other than this one is that branch's state to
+/// resume, not free work — unless it is addressed to the reader, or carries no
+/// branch. `fael claim <id>` still takes it.
+fn other_branchs_handoff(x: &core::Row, branch: &str, reader: &str) -> bool {
+    core::is_handoff(x)
+        && x.branch().is_some_and(|b| b != branch)
+        && !x.to_who().is_some_and(|t| core::to_matches(t, reader))
+}
+
 /// The best issue to work on next, claimed in the same step: open, not waiting,
-/// routed to nobody or to this reader, not held by a branch that still exists,
+/// not another branch's hand-off, routed to nobody or to this reader, not held by a branch that still exists,
 /// and linked to no open chunk (a chunk that fixes it owns it — `chunk add/edit
 /// --issue`; read off the fael-owned `chunks.json`, fail-open when absent) —
 /// ranked like every list (yours, then urgent, then newest).
@@ -124,6 +133,7 @@ pub(crate) fn next(r: &Repo, reader: &str) -> Result<Claimed, String> {
         .into_iter()
         .filter(|x| core::is_work(&x.kind))
         .filter(|x| x.to_who().is_none_or(|t| core::to_matches(t, reader)))
+        .filter(|x| !other_branchs_handoff(x, &branch, reader))
         .filter(|x| !core::row_waiting(x, &day))
         .filter(|x| x.held().is_none_or(|h| h != branch && !alive(r, h)))
         .filter(|x| core::chunks_file::linked_open(dir, &x.id).is_empty())
@@ -131,7 +141,7 @@ pub(crate) fn next(r: &Repo, reader: &str) -> Result<Claimed, String> {
     let first = core::ranked(ready, Some(reader), |_| 0, core::fresh_ts)
         .into_iter()
         .next()
-        .ok_or("rejected: no ready issue or todo — every open one is held, waiting, linked to an open chunk, or routed to someone else (fael find --kind issue)")?;
+        .ok_or("rejected: no ready issue or todo — every open one is held, waiting, linked to an open chunk, routed to someone else, or another branch's hand-off (fael find --kind issue)")?;
     take(r, &log, &stamp, &branch, &first.id.clone(), false)
 }
 

@@ -98,6 +98,12 @@ pub const CORE_KINDS: [&str; 4] = ["decision", "issue", "todo", "note"];
 pub fn is_work(kind: &str) -> bool {
     matches!(kind, "issue" | "todo")
 }
+
+/// A hand-off: any row whose key ends `:handoff` (`<topic>:handoff`). It is
+/// state for the next session, not a claim the code outgrows.
+pub fn is_handoff(r: &Row) -> bool {
+    r.key.as_deref().is_some_and(|k| k.ends_with(":handoff"))
+}
 /// Hard cap on one serialised row, in bytes (Thai is 3 bytes/char).
 pub const ROW_BYTES_MAX: usize = 10 * 1024;
 pub const KEY_MAX: usize = 64;

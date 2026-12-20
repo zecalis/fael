@@ -36,8 +36,8 @@ fn install_writes_every_shipped_skill() {
     let home = std::env::temp_dir().join(format!("fael-skills-{}", fael_core::ulid()));
     install(&home);
     // fael-plan and fael-sweep moved to fael crew (decision 01M5AF2H): core
-    // ships only fael, fael-debug, fael-review.
-    for name in ["fael", "fael-debug", "fael-review"] {
+    // ships only fael, fael-debug, fael-review, fael-handoff.
+    for name in ["fael", "fael-debug", "fael-review", "fael-handoff"] {
         let s = read(&home.join(".claude/skills").join(name).join("SKILL.md"));
         // lines(), not "\n": a Windows checkout embeds the skill with CRLF
         assert!(
