@@ -154,6 +154,10 @@ fn a_row_for_someone_is_not_replaced_by_a_row_for_another_person() {
     let (ok, _, err) = to("alice", "todo", "still for alice");
     assert!(ok && names(&err, "superseded ", &id(&first)), "{err}");
     assert_eq!(open(&d).len(), 1);
+    // my own re-save, to nobody, never takes the work alice was handed
+    let (ok, _, err) = fael_env(&d, &args("todo", "mine now", K, &[]), "", PAST_BURST);
+    assert!(ok && err.contains("addressed to alice"), "{err}");
+    assert_eq!(open(&d).len(), 2);
 }
 
 #[test]

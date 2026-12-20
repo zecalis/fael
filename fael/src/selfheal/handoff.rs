@@ -20,9 +20,9 @@ pub(super) fn slot(row: &core::Row, old: &core::Row) -> bool {
 }
 
 /// Why one of my own rows in the slot stays open beside `row` instead of
-/// being replaced: filed on another branch, or addressed to a different
-/// person than `row` is. `None` = it is a re-save. A re-save with no
-/// addressee replaces an addressed row (`fael restore` undoes it).
+/// being replaced: filed on another branch, or addressed to someone `row` is
+/// not (a re-save to nobody included — that work was handed over). `None` =
+/// it is a re-save.
 pub(super) fn kept(c: &Candidate, row: &core::Row) -> Option<String> {
     let todo = row.kind == "todo" || c.row.kind == "todo";
     if !slot(row, c.row) || !todo {
@@ -31,10 +31,9 @@ pub(super) fn kept(c: &Candidate, row: &core::Row) -> Option<String> {
     if c.evidence.branch != Rel::Same {
         return Some("another branch".into());
     }
-    match (c.row.to_who(), row.to_who()) {
-        (Some(old), Some(new)) if !old.eq_ignore_ascii_case(new) => {
-            Some(format!("addressed to {old}"))
-        }
-        _ => None,
-    }
+    let old = c.row.to_who()?;
+    let same = row
+        .to_who()
+        .is_some_and(|new| old.eq_ignore_ascii_case(new));
+    (!same).then(|| format!("addressed to {old}"))
 }
