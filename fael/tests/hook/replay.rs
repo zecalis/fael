@@ -57,6 +57,7 @@ fn fixture() -> PathBuf {
         ("src/b.rs", "// b\n"),
         ("src/c.rs", "// c\n"),
         ("src/auth.rs", "// auth\n"),
+        ("src/user.rs", "// user\n"),
     ] {
         std::fs::write(d.join(f), body).unwrap();
     }
@@ -115,6 +116,13 @@ fn fixture() -> PathBuf {
         "auth login retries twice",
         &["src/auth.rs"],
         r#","key":"auth:login""#,
+    ));
+    rows.push(row(
+        "01K00000000000000000USR001",
+        "decision",
+        "the user wants one login page",
+        &["src/user.rs"],
+        r#","from":"user","fh":{"src/user.rs":"000000000000"}"#,
     ));
     std::fs::write(
         d.join(".fael/log/fixture/2025-06.jsonl"),
@@ -261,6 +269,15 @@ fn opencode_steps() -> Vec<Step> {
         step(
             "prompt",
             json!({"session": OS, "client": "opencode", "text": "check the adapter wiring"}),
+        ),
+        // the user's dormant decision: said at the first edit only
+        step(
+            "edit",
+            json!({"session": OS, "client": "opencode", "files": ["src/user.rs"]}),
+        ),
+        step(
+            "edit",
+            json!({"session": OS, "client": "opencode", "files": ["src/user.rs"]}),
         ),
     ]
 }

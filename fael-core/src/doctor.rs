@@ -125,7 +125,7 @@ pub enum Kind {
     /// info-only and never `--fix`ed (a bump asserts "still true", a human's
     /// call).
     Unstamped,
-    /// open `from: user` decisions that went dormant unjudged — never pushed again, so
+    /// open `from: user` decisions that went dormant unjudged — said only at an edit of their file, so
     /// doctor hands them back for the user's verdict. Judged from the stamps in `doctor`,
     /// never in core; never `--fix`ed (the user's call).
     OwnerDormant,

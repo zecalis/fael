@@ -10,8 +10,8 @@ use crate::{Log, closed, is_anchor, superseded};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// Dormant is not here: a dormant row is never pushed (decision 01M5528X), so a count would
-/// only be state drift. The state is read now, not at push time.
+/// Dormant is not here: only the user's own dormant decision is pushed, under its own
+/// `said` kind (`ownercall`), so a count here would be state drift. The state is read now, not at push time.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct DecisionByState {
     pub live: EventValue,
