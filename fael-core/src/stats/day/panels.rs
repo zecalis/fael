@@ -78,7 +78,7 @@ pub(super) fn context_of(rows: &[&UsageRow]) -> Context {
             samples += 1;
         }
     }
-    let share = (samples > 0 && session > 0).then(|| fael_tokens as f64 / session as f64);
+    let share = (samples > 0 && session > 0).then_some(fael_tokens as f64 / session as f64);
     Context {
         fael_tokens,
         session_tokens: session,
