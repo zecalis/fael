@@ -112,6 +112,8 @@ jobs:
     if: always()
     needs: [changes, lint, test, msrv]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
@@ -121,4 +123,12 @@ jobs:
         run: exit 1
       - if: needs.changes.outputs.docs == 'true' && needs.test.result != 'success'
         run: exit 1
+      # needs.*.result can miss a matrix leg that never got a runner (run 52101009746:
+      # test (macos-latest) cancelled, gate green), so read each job's own conclusion
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100")
+          bad=$(jq -r '.jobs[] | select(.name != "gate" and .conclusion != "success" and .conclusion != "skipped") | "\(.name): \(.conclusion)"' <<<"$jobs")
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
       - run: echo ok
