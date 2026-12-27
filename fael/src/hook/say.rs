@@ -133,6 +133,8 @@ pub(crate) enum Kind {
     /// The user's prompt was a `chunk <verb> …` command and fael crew is installed:
     /// hand it back as the `fael chunk …` call to run. `verb` is the chunk verb.
     CrewCommand { verb: String },
+    /// A dormant `from: user` decision on the edited file (`owner_call`).
+    OwnerCall { id: String },
     /// A line fael raises on its own: a stashed risk or capture reject, a
     /// session-start rule or warning.
     Notice,
@@ -165,6 +167,7 @@ impl Kind {
                 .collect(),
             Kind::Checkpoint { key } | Kind::BriefDrift { key } => vec![key.clone()],
             Kind::Retired { id } => vec![format!("~retired:{id}")],
+            Kind::OwnerCall { id } => vec![id.clone(), super::owner_call::mark(id)],
             Kind::Brief { keys } => keys.clone(),
             Kind::ChunkBrief { uid } => vec![format!("~start:chunk:{uid}")],
             Kind::Notice | Kind::CrewCommand { .. } => vec![],
@@ -190,9 +193,9 @@ fn is_zero(n: &usize) -> bool {
 }
 
 impl Said {
-    /// The issue id of a said edit ask, `None` for any other line.
-    pub(crate) fn ask_id(&self) -> Option<&str> {
-        self.key.as_deref().filter(|_| self.kind == SayKind::Ask)
+    /// The id a said line of `kind` names, `None` for any other line.
+    pub(crate) fn id_of(&self, kind: SayKind) -> Option<&str> {
+        self.key.as_deref().filter(|_| self.kind == kind)
     }
 }
 
@@ -206,7 +209,7 @@ impl Kind {
             Kind::Peer { file } => vec![file.clone()],
             Kind::Inbox { ids, .. } => ids.clone(),
             Kind::Checkpoint { key } | Kind::BriefDrift { key } => vec![key.clone()],
-            Kind::Retired { id } => vec![id.clone()],
+            Kind::Retired { id } | Kind::OwnerCall { id } => vec![id.clone()],
             Kind::ChunkBrief { uid } => vec![uid.clone()],
             Kind::CrewCommand { verb } => vec![verb.clone()],
             Kind::Brief { .. } | Kind::Fixed | Kind::Notice => vec![],
@@ -354,7 +357,7 @@ impl Outbox {
     /// `Cut::Never` (rows) is never cut. Over budget the lines go
     /// whole, lowest cut rank first (the stashed notice, then the stashed fix,
     /// then the edit hint, then the commit-cite hint and the checkpoint, then
-    /// the inbox, then the overlap and drift lines). A cut line keeps its
+    /// the inbox, then the overlap, drift, peer and owner lines). A cut line keeps its
     /// keys for a later push. True when a stashed line was said (caller unstashes).
     pub(crate) fn say_within(&mut self, budget: usize, lines: Vec<Line>) -> bool {
         let mut keep: Vec<Line> = lines.into_iter().filter(|l| self.admit(l)).collect();

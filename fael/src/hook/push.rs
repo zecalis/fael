@@ -7,7 +7,7 @@
 //! and budget-cut rows keep their keys (`say_within` drops them unsaid).
 
 use super::asks::{UsageMeta, hook_meta};
-use super::changed::{self, Ask, Blobs, edit_hint, read_seen};
+use super::changed::{Ask, Blobs, edit_hint, read_seen};
 use super::decision;
 use super::protocol::{Event, ctx};
 use super::push_files::repo_files;
@@ -17,6 +17,7 @@ use super::spent_notes::{self, Count};
 use super::stash::{clear_stash, peek_all_stash};
 use super::state::{edited_files, edits_path, lock_seen, record_edits, seen_path};
 use super::usage::record_usage;
+use crate::core::SayKind;
 use crate::{aliases, core};
 use std::collections::HashSet;
 
@@ -122,9 +123,8 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
     let Some(event) = at.push_label() else {
         return no();
     };
-    let c = match ctx(e) {
-        Some(c) => c,
-        None => return no(),
+    let Some(c) = ctx(e) else {
+        return no();
     };
     let files = repo_files(&c, &e.files);
     if files.is_empty() {
@@ -165,8 +165,8 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
     } else {
         vec![]
     };
-    // decision 01M5528X: a dormant row is never pushed — t0 above keeps the one
-    // ask an edit earns. ponytail: hashes each candidate's files, short-circuits
+    // a row dormant before this session is never pushed as a row (`baseline`) — t0 above
+    // keeps the one ask an edit earns. ponytail: hashes each candidate's files, short-circuits
     // on the first match; cache per repo if the 5 ms push ceiling says so.
     // Files over PUSH_MAX_BYTES have no verdict here while the pull side reads
     // up to the stamp cap, so a row the pull side calls dormant can still show
@@ -177,10 +177,10 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
     let sid = super::state::session_id(&c.session);
     let spent = Count::load(share);
     let retired = hidden_notes(&c, &spent, sid);
-    tiered.retain(|(r, _)| {
-        !retired.contains(&r.id)
-            && !changed::dormant(r, &c.repo.root, &al, &mut blobs, changed::PUSH_MAX_BYTES)
-    });
+    // the user's own dormant decisions are said apart, one a push (`owner_call`)
+    let mut asleep = super::baseline::asleep(&c, &al, &mut blobs);
+    let lapsed = super::owner_call::lapsed(&tiered, &c.session, &mut asleep);
+    tiered.retain(move |(r, _)| !retired.contains(&r.id) && !asleep(r));
     // a row already pushed into this context window is still there — say it
     // once. The lock spans read → append, so a batch of parallel reads queues
     // up behind the first instead of each pushing the same row.
@@ -190,7 +190,7 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
             .then(|| lock_seen(&seen_path(&c.session, &c.agent, &c.repo.root)))
             .flatten(),
     );
-    out.record_in_context(&c, &tiered, &files);
+    out.record_in_context(&c, &[&tiered[..], &lapsed].concat(), &files);
     let (told, hinted) = read_seen(out.seen());
     let focus = super::focus::current(&c.session, &c.repo.root, &c.log);
     // a told File row still makes its file a hub (issue push:hub-files)
@@ -223,6 +223,7 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
     // t0 is empty at a shell edit, so it gets no hint
     let hint = edit_hint(&ask, &t0, said, &mut blobs);
     let mut lines = row_lines(&c.log, &sel, &files, (body, n), &shown);
+    lines.extend(super::owner_call::line(&c.log, &lapsed, &out));
     lines.extend(hint.map(|h| Line {
         kind: Kind::Ask { ids: h.spent },
         text: format!("{}\n", h.text),
@@ -247,13 +248,14 @@ pub(crate) fn push(e: &Event, at: At) -> Reply {
     if let Some(context) = r.context() {
         spent_notes::record(&c.log, share, sid, &note_ids(&c.log, &shown));
         let decision = decision::record(event, &sel, n, &focus);
+        let ids = said_ids(&shown, &r);
         let meta = UsageMeta {
             said: r.said(),
             files: &files,
             decision: Some(&decision),
             ..hook_meta(&c, None, true)
         };
-        record_usage(&c.client, event, &c.repo.root, context, &shown, &meta);
+        record_usage(&c.client, event, &c.repo.root, context, &ids, &meta);
     }
     r.notice = super::tally::whisper(&c, said, &files);
     r
@@ -269,14 +271,24 @@ fn hidden_notes(c: &super::protocol::Ctx, spent: &Count, sid: &str) -> HashSet<S
 /// True when the row was already told this session: spent as a bare id by a
 /// push or by a session-start brief (say-once across start and push), or under
 /// the older brief key `~start:<id>` from before the fix.
-fn was_told(out: &Outbox, r: &core::Row) -> bool {
+pub(super) fn was_told(out: &Outbox, r: &core::Row) -> bool {
     out.has(&r.id) || out.has(&format!("~start:{}", r.id))
 }
 
 /// The tier-0 issues whose edit ask was actually said.
 fn asked_rows<'a>(t0: &[(&'a core::Row, usize)], r: &Reply) -> Vec<&'a core::Row> {
-    let said = |row: &&core::Row| r.said().iter().any(|s| s.ask_id() == Some(&row.id));
+    let said = |row: &&core::Row| {
+        r.said()
+            .iter()
+            .any(|s| s.id_of(SayKind::Ask) == Some(&row.id))
+    };
     t0.iter().map(|(row, _)| *row).filter(said).collect()
+}
+
+/// The ids this push handed over: the rows said plus the user's call, if one was.
+fn said_ids(shown: &[String], r: &Reply) -> Vec<String> {
+    let owner = r.said().iter().filter_map(|s| s.id_of(SayKind::OwnerCall));
+    shown.iter().cloned().chain(owner.map(Into::into)).collect()
 }
 
 /// The notes among the rows said.

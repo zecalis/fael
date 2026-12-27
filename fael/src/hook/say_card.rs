@@ -167,6 +167,11 @@ pub(crate) fn policy(k: &Kind) -> Policy {
             Some("run it: `fael chunk "),
             &[At::Prompt],
         ),
+        // the last line an over-budget push drops: it is the user's own call
+        Kind::OwnerCall { .. } => Policy {
+            cut: Cut::Last(9),
+            ..card(SayKind::OwnerCall, Key, None, PUSH)
+        },
         // a session-start warning, or a stashed risk at a push
         Kind::Notice => Policy {
             cut: Cut::First(0),

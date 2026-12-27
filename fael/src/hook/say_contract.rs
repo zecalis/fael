@@ -99,6 +99,10 @@ pub(super) fn all() -> Vec<Line> {
             },
             "fael: `chunk start 01C` is a fael crew command — run it: `fael chunk start 01C`\n",
         ),
+        line(
+            Kind::OwnerCall { id: "01U".into() },
+            "fael: the user decided this, its files changed since:\n- decision: x (01U) — code disagrees? ask the user before you change either\n",
+        ),
     ]
 }
 
@@ -119,6 +123,7 @@ pub(super) fn slot(k: &Kind) -> usize {
         Kind::Retired { .. } => 12,
         Kind::ChunkBrief { .. } => 13,
         Kind::CrewCommand { .. } => 14,
+        Kind::OwnerCall { .. } => 15,
     }
 }
 

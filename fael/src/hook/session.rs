@@ -8,7 +8,7 @@ use super::focus;
 use super::protocol::{Event, Reply, ctx};
 use super::say::{Kind, Line, Outbox};
 use super::say_card::At;
-use super::state::{mark_started, seen_path, state_dir};
+use super::state::{seen_path, state_dir};
 use super::usage::record_usage;
 use crate::{aliases, core};
 use std::path::Path;
@@ -35,7 +35,8 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     // one line, every start, fail-open: the Stop-block mode was removed
     // 2026-10-03 and its dir is garbage (issue 01M56WGH)
     let _ = std::fs::remove_dir_all(state_dir().join("stop-block"));
-    mark_started(&c.session, &c.repo.root);
+    let again = matches!(e.source.as_deref(), Some("compact" | "clear"));
+    super::baseline::mark_started(&c.session, &c.repo.root, &c.log.dormant, again);
     // detached by default (01M89HSS): a finished sync is re-read below so the
     // kickoff sees it; a still-running one gets its one line at the outbox
     let sync = super::autosync::start_session(e);
@@ -50,7 +51,7 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     // PLAN-fael-auto-update chunk 3: the daily self-update check, detached too
     crate::install::auto::start();
     // a compacted or cleared context lost the rows pushed into it — tell them again
-    if matches!(e.source.as_deref(), Some("compact" | "clear")) && !c.session.is_empty() {
+    if again && !c.session.is_empty() {
         let _ = std::fs::remove_file(seen_path(&c.session, "", &c.repo.root));
     }
     let branch = start_branch(&c.session, &c.repo.root);

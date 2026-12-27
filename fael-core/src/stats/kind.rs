@@ -56,6 +56,9 @@ pub enum SayKind {
     /// The prompt hook: the user's prompt was a `chunk <verb> …` command and fael crew is
     /// installed — one line hands it back as `fael chunk …` to run.
     CrewCommand,
+    /// A `from: user` decision whose every stamped file changed: one line at the edit of
+    /// its file, so the user's call is never lost to file churn.
+    OwnerCall,
 }
 
 /// What an entry of a kind must be followed by, in the same session, to count
@@ -86,7 +89,7 @@ pub enum Earned {
 
 impl SayKind {
     /// Every kind, in `fael stats` order (`buckets` adds `note` after `row`).
-    pub const ALL: [SayKind; 20] = [
+    pub const ALL: [SayKind; 21] = [
         SayKind::Row,
         SayKind::Brief,
         SayKind::Ask,
@@ -107,6 +110,7 @@ impl SayKind {
         SayKind::Retired,
         SayKind::ChunkBrief,
         SayKind::CrewCommand,
+        SayKind::OwnerCall,
     ];
 
     /// The name on the wire.
@@ -132,6 +136,7 @@ impl SayKind {
             SayKind::Retired => "retired",
             SayKind::ChunkBrief => "chunkbrief",
             SayKind::CrewCommand => "crewcmd",
+            SayKind::OwnerCall => "ownercall",
         }
     }
 
@@ -152,7 +157,7 @@ impl SayKind {
     /// How an entry of this kind earns.
     pub const fn earned(self) -> Earned {
         match self {
-            SayKind::Row | SayKind::Brief => Earned::InContext,
+            SayKind::Row | SayKind::Brief | SayKind::OwnerCall => Earned::InContext,
             SayKind::Ask | SayKind::Cited | SayKind::Held => Earned::Retired,
             SayKind::Finding => Earned::FiledIssueOnFile,
             SayKind::Fixed | SayKind::FixCommit => Earned::FiledIssue,
@@ -211,6 +216,7 @@ mod tests {
             SayKind::Retired => 17,
             SayKind::ChunkBrief => 18,
             SayKind::CrewCommand => 19,
+            SayKind::OwnerCall => 20,
         }
     }
 
@@ -255,7 +261,8 @@ mod tests {
                 "briefdrift",
                 "retired",
                 "chunkbrief",
-                "crewcmd"
+                "crewcmd",
+                "ownercall"
             ]
         );
     }

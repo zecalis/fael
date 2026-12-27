@@ -30,9 +30,9 @@ pub(super) fn ingest(r: &Repo) -> Result<(), String> {
     }
     let inbox = vault.join("inbox");
     let blocked = |e: std::io::Error| format!("vault: {inbox:?} unreadable ({e})");
-    std::fs::create_dir_all(&inbox).map_err(&blocked)?;
+    std::fs::create_dir_all(&inbox).map_err(blocked)?;
     let mut names: Vec<String> = vec![];
-    for e in std::fs::read_dir(&inbox).map_err(&blocked)?.flatten() {
+    for e in std::fs::read_dir(&inbox).map_err(blocked)?.flatten() {
         if e.path().extension().is_some_and(|x| x == "md")
             && let Some(n) = e.file_name().to_str().map(String::from)
         {
