@@ -16,7 +16,13 @@ pub(crate) fn purge(r: &crate::Repo, a: &Args, id: &str) -> Result<(), String> {
     let log = crate::read(r);
     let out = core::purge_row(&r.fael, r.journal.as_deref(), &log, id)?;
     crate::sync::record_purge(r, &out.id)?;
+    // a leaked row takes its attachments with it
     let mut warns = vec![];
+    // the row is already gone: a failure here must not skip the vault below
+    let attached = crate::handoff::purge_bundle(r, &log, &out.id).unwrap_or_else(|e| {
+        warns.push(format!("warning: {e} — delete that folder by hand"));
+        None
+    });
     if synced_elsewhere(r) {
         warns.push(
             "warning: fael.remote is set — the next fael sync keeps this row from coming \
@@ -33,18 +39,22 @@ pub(crate) fn purge(r: &crate::Repo, a: &Args, id: &str) -> Result<(), String> {
         .collect::<Vec<_>>()
         .join(", ");
     if a.has("json") {
-        println!(
-            "{}",
-            serde_json::json!({
-                "purged": out.id, "title": out.title,
-                "rows": out.rows, "closes": out.closes, "files": files,
-            })
-        );
+        let mut v = serde_json::json!({
+            "purged": out.id, "title": out.title,
+            "rows": out.rows, "closes": out.closes, "files": files,
+        });
+        if let Some(b) = &attached {
+            v["attachments_deleted"] = b.as_str().into();
+        }
+        println!("{v}");
     } else {
         println!(
             "purged {} — {} ({} row(s), {} close(s) from {files})",
             out.id, out.title, out.rows, out.closes,
         );
+        if let Some(b) = &attached {
+            println!("deleted its attachments (bundle {b})");
+        }
     }
     // the row is gone from the log — its file goes with one reconcile.
     if let Err(e) = crate::vault::reconcile(r) {

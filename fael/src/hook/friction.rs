@@ -36,17 +36,18 @@ fn take_empty() -> bool {
 
 /// The commands an agent calls for an answer — a clean call to anything else
 /// (`stats`, `doctor`, `install`) is a human at the keyboard and is not counted.
-const AGENT_CMDS: [&str; 12] = [
+const AGENT_CMDS: [&str; 13] = [
     "add", "find", "close", "kickoff", "bump", "claim", "next", "keys", "mv", "chunk", "plan",
-    "board",
+    "board", "handoff",
 ];
 
-/// The `chunk`/`plan` verb a call used (`chunk start` vs `add` fail apart).
+/// The `chunk`/`plan`/`handoff` verb a call used (`chunk start` vs `add` fail apart).
 /// `shape` reuses it for the row's `verb`. Flags first: skip flags to the verb.
 pub(crate) fn sub<'a>(cmd: &str, argv: &'a [String]) -> Option<&'a str> {
     let verbs: &[&str] = match cmd {
         "chunk" => crate::crew::CHUNK_VERBS,
         "plan" => crate::crew::PLAN_VERBS,
+        "handoff" => &["save", "start"],
         _ => return None,
     };
     argv.iter()
