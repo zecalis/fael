@@ -70,6 +70,30 @@ fn size_and_secret_rejected() {
     assert!(validate(&r, &Config::default()).is_ok());
 }
 
+/// A hand-off is one row per topic, so it gets its own cap — and `row_bytes`,
+/// set for the rows that are pushed again and again, does not lower it.
+#[test]
+fn a_handoff_has_its_own_size_cap() {
+    let cfg = Config {
+        row_bytes: 2048,
+        ..Config::default()
+    };
+    let mut r = row("todo", &["a.rs"]);
+    r.key = Some("billing:handoff".into());
+    r.text = "ก".repeat(20_000); // 60 KB of Thai
+    assert!(validate(&r, &cfg).is_ok());
+    r.text = "ก".repeat(22_000); // 66 KB
+    let e = validate(&r, &cfg).unwrap_err();
+    assert!(
+        e.contains("limit is 65536") && e.contains("--attach"),
+        "{e}"
+    );
+    r.key = Some("billing:rules".into());
+    r.text = "ก".repeat(1000);
+    let e = validate(&r, &cfg).unwrap_err();
+    assert!(e.contains("limit is 2048") && e.contains("split"), "{e}");
+}
+
 #[test]
 fn urgent_is_for_issues() {
     let mut r = row("issue", &["a.rs"]);

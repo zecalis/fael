@@ -218,10 +218,17 @@ pub fn fat_reasons(row: &Row, cfg: &Config) -> Vec<String> {
             (false, true) => format!("{chars} chars (warn at {})", cfg.warn_row_chars),
             (false, false) => unreachable!(),
         };
-        r.push(format!(
-            "text is {limit} — one topic per row: split it, each with --key area:topic, \
-             so one can be superseded alone (every push costs the full text)"
-        ));
+        // a hand-off is one row per topic by design: splitting is wrong advice
+        r.push(match crate::is_handoff(row) {
+            true => format!(
+                "text is {limit} — session start may show only its title; \
+                 fael handoff start prints it whole"
+            ),
+            false => format!(
+                "text is {limit} — one topic per row: split it, each with --key area:topic, \
+                 so one can be superseded alone (every push costs the full text)"
+            ),
+        });
     }
     r
 }

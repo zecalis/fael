@@ -182,7 +182,7 @@ reads its form, never its meaning:
 that parses (§Readers) — including legacy rows without `files` and rows from newer versions.
 
 A writer must reject a row before writing it when: `files` is empty or not repo-relative · `kind` is not allowed ·
-`key` breaks the pattern · the serialised line is over 10 KiB (bytes, not counting `fh`) · it looks like a secret.
+`key` breaks the pattern · the serialised line is over 10 KiB, or 64 KiB for a hand-off (`key` ends `:handoff`) (bytes, not counting `fh`) · it looks like a secret.
 
 To append:
 1. take an exclusive lock on `.fael/.lock`
