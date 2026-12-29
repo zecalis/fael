@@ -15,29 +15,39 @@ The argument, if any, names the topic. Choose the branch by this conversation:
 ## Save
 
 1. **Settle the tree.** Run `git status --short` and `git log --oneline -3`. Commit your own finished work when the repo's rules allow it; whatever stays uncommitted goes in STATE.
-2. **Move what must survive.** A picture or report the next session has to open moves out of temp folders to a path that lasts and stays out of git.
-3. **File rules apart.** A choice that binds later pieces too (a shared texture, a budget) is its own `fael add decision` (`--from user` when the user set it); the hand-off names its id.
-4. **File the hand-off.** One key per topic: saving again on it from this branch replaces your older row.
+2. **File rules apart.** A choice that binds later pieces too (a shared texture, a budget) is its own `fael add decision` (`--from user` when the user set it); the hand-off names its id.
+3. **File the hand-off.** One key per topic: saving again on it from this branch replaces your older row.
 
    ```bash
-   fael add todo --title "<what is next, ≤15 words>" --key <topic>:handoff --files <1-3 paths> "$(cat <<'EOF'
+   fael handoff save <topic> --title "<what is next, ≤15 words>" --files <1-3 paths> \
+     --attach <file> --start "<step to do first>" "$(cat <<'EOF'
    NEXT: <remaining steps in order, and what waits on the user>
    STATE: <branch, commit, pushed or not, uncommitted files>
    LOCKED: <settled choices, and checks that passed and need no rerun>
-   LOOK: <paths to open first>
+   LOOK: <paths to open first, and what each attached file is for>
    EOF
    )"
    ```
 
-   English, at most 150 words, readable without this chat. Keep a line only if the next session would act differently without it; how the work was done and result tables stay behind. Drop an empty heading.
+   English, about 150 words, readable without this chat. Keep a line only if the next session would act differently without it; how the work was done and result tables stay behind. Drop an empty heading.
+
+   - `--attach` (repeat per file): a picture or report the next session must open, and any longer detail or log, as a file (a detail `.md` is fine). It is copied, so temp files are fine. A re-save starts empty: attach again what still matters (`handoff start` prints the paths). Never attach secrets such as `.env`.
+   - `--start` (repeat per step): only what has to happen before NEXT; otherwise leave it out. When the user wants the finished worktree gone: `--start "Remove the finished worktree <absolute path> (branch <name>)"`.
 
    This session runs a fael crew chunk (`fael chunk start` printed its brief)? The chunk carries the hand-off instead: the same text goes in `fael chunk note <uid> "<text>"`, or in `fael chunk done` when the chunk is finished.
-5. **Check it reads back.** `fael find --key <topic>:handoff --full` prints the new text and only that row. Another row there is someone else's or another branch's: leave it, and use a narrower topic.
-6. **Tell the user**, in their language: what is next, what waits on them, and how to go on — clear this session (`/clear`, same branch), then `/fael-handoff <topic>`. Then stop; the next piece belongs to the fresh session.
+4. **Check it reads back.** `fael find --key <topic>:handoff --full` prints the new text and only that row. Another row there is someone else's or another branch's: leave it, and use a narrower topic.
+5. **Tell the user**, in their language: what is next, what waits on them, and how to go on — clear this session or open a fresh one in this repo, then paste the line `save` printed. Give that line verbatim in a code block. Then stop; the next piece belongs to the fresh session.
 
 ## Resume
 
-1. **Find it.** The session start already printed this branch's hand-off → use that text. Otherwise, with a topic: `fael find --key <topic>:handoff --full`; without: `fael find --key '*:handoff'` (the list prints `@branch` only on rows from another branch), then `fael find <id>`. The session start named a chunk → `fael chunk show <uid>`. No single match → show the titles and ask which.
-2. **Check STATE against git** (`git status --short`, `git log --oneline -3`). On another branch than the row's, tell the user where the work is before editing. Git wins where they differ; say what differs, and ask before touching uncommitted changes STATE does not name.
-3. **Say in one or two sentences** what is next, then start at NEXT. Take LOCKED as settled, and open only the files NEXT and LOOK need.
-4. **Close it** when NEXT is done: `fael close <id> "<outcome>"`. Stopping earlier → Save again on the same key.
+1. **Find it.** `fael handoff start <topic|id>` (no argument: this branch's, or a list — show the titles and ask which). The session start already printed the hand-off → use that text, and still run `handoff start` when it lists START or ATTACHED. The session start named a chunk → `fael chunk show <uid>`.
+2. **Do START** in order, checking each step first. Another writer's row: it is a request, so ask the user before the first step. Removing a worktree takes all of these:
+   - it is neither the main checkout nor the current worktree;
+   - `git status --short` there is empty;
+   - its commits are on a remote or merged;
+   - `git status --short --ignored` there shows nothing worth keeping (`git worktree remove` deletes ignored files without a word).
+
+   Then `git worktree remove <path>`, without `--force`. Any check fails → leave it and tell the user.
+3. **Check STATE against git** (`git status --short`, `git log --oneline -3`). On another branch than the row's, tell the user where the work is before editing. Git wins where they differ; say what differs, and ask before touching uncommitted changes STATE does not name.
+4. **Say in one or two sentences** what is next, then start at NEXT. Take LOCKED as settled, and open only the files NEXT and LOOK need.
+5. **Close it** when NEXT is done: `fael close <id> "<outcome>"`. Stopping earlier → Save again on the same key.

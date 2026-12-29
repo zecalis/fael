@@ -19,6 +19,7 @@ const VALUE_FLAGS: &[&str] = &[
     "after",
     "app",
     "area",
+    "attach",
     "before",
     "brief",
     "by",
@@ -56,6 +57,7 @@ const VALUE_FLAGS: &[&str] = &[
     "section",
     "since",
     "size",
+    "start",
     "status",
     "supersedes",
     "text",
@@ -104,7 +106,7 @@ fn flag_name(n: &str) -> bool {
 }
 
 pub(crate) fn shape(cmd: &str, argv: &[String]) -> Shape {
-    // the verb seat: the word after `chunk`/`plan`, real verb or not — a flag
+    // the verb seat: the word after `chunk`/`plan`/`handoff`, real verb or not — a flag
     // there is still a flag, but a word there is never a positional.
     // Crew verbs count as commands here (crate-cut: their help moved, but the
     // shape of their calls did not).
@@ -115,7 +117,7 @@ pub(crate) fn shape(cmd: &str, argv: &[String]) -> Shape {
         .iter()
         .position(|w| !w.starts_with('-') && w != "help" && is_cmd(w));
     let seat = cmd_at
-        .filter(|_| cmd == "chunk" || cmd == "plan")
+        .filter(|_| matches!(cmd, "chunk" | "plan" | "handoff"))
         .map(|c| c + 1);
     let mut flags: Vec<String> = vec![];
     let mut npos = 0;

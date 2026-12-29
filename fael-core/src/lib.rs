@@ -15,6 +15,7 @@ mod config;
 mod doctor;
 pub mod drift;
 mod gitcmd;
+pub mod handoff;
 pub mod help;
 mod hook;
 mod id;

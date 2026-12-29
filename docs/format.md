@@ -97,6 +97,22 @@ other anchor or key, and never infers from them which plan a session is inside â
 intent is not a fact the shared log can answer. The agent that knows the plan asks for
 its rows itself (`fael find --key 'plan:<name>:*'`, `fael kickoff PLAN-<name>.md`).
 
+### Hand-off body
+
+`fael handoff save` appends up to two sections to the row's `text`; no new field, no format bump. An empty one is left out.
+
+```text
+<text>
+
+START:
+- remove the finished worktree /path (branch x)
+
+ATTACHED 01J8ZQ3K4MNPQRSTVWXYZ01234:
+- screen shot.png
+```
+
+A reader takes only the trailing sections (`ATTACHED` last, `START` before it), so the same headers inside the text stay text. The bundle id is a folder under `<git-common-dir>/fael/handoff/`: a reader uses it only when it is a ULID and every name is a bare file name, else it ignores the section. Attached files are not part of the log and do not travel by sync or import.
+
 ### Label
 
 A row is labelled in three layers, each with one job (decision key `format:label`):

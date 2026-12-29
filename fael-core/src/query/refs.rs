@@ -36,7 +36,9 @@ pub fn ref_state<'a>(log: &'a Log, tok: &str) -> Ref<'a> {
 /// `selfheal::text_targets` uses, so both agree on what a token is.
 pub fn id_tokens(text: &str) -> Vec<&str> {
     let mut out: Vec<&str> = vec![];
-    for tok in text.split_whitespace() {
+    // a hand-off's `ATTACHED <bundle>:` header names a folder, not a row
+    let prose = text.lines().filter(|l| !crate::handoff::is_bundle_line(l));
+    for tok in prose.flat_map(str::split_whitespace) {
         let t = tok.trim_matches(|c: char| !c.is_alphanumeric());
         if t.is_empty() || !looks_like_id(t) {
             continue;

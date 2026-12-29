@@ -13,6 +13,7 @@ mod crew;
 mod filehash;
 mod find;
 mod gate_broken;
+mod handoff;
 mod held;
 mod hook;
 mod install;
@@ -126,6 +127,7 @@ fn run(argv: Vec<String>) -> Result<ExitCode, String> {
         }
         ("bump", rest) if !rest.is_empty() => batch::batch_bump(&a, rest),
         ("claim", [id]) => claim(&a, id).map(|()| ExitCode::SUCCESS),
+        ("handoff", rest) => handoff::cmd(&a, rest).map(|()| ExitCode::SUCCESS),
         ("gate-broken", []) => gate_broken::cmd(&a),
         ("next", []) => next(&a).map(|()| ExitCode::SUCCESS),
         ("find", _) => find::extra::dispatch(&a, rest),
@@ -242,6 +244,12 @@ pub(crate) fn stamp(r: &Repo) -> core::Stamp {
 }
 
 fn add(a: &Args, kind: &str, text: &str) -> Result<(), String> {
+    // silently dropping them would lose the file the caller meant to hand on
+    if a.has("attach") || a.has("start") {
+        return Err(
+            "rejected: add takes no --attach/--start — use 'fael handoff save <topic>'".into(),
+        );
+    }
     let r = repo()?;
     let base = match a.has("replace") {
         true if !text.is_empty() => {
@@ -290,27 +298,33 @@ fn add(a: &Args, kind: &str, text: &str) -> Result<(), String> {
         return Ok(());
     }
     let (row, path, warns) = write::add_row(&r, kind, text, &files, opts)?;
-    batch::emit_warns(&warns);
-    hook::record_row_asks("cli", "add", &r.root, &row, &warns);
-    batch::written(a, &r, &row, &path);
+    filed(a, &r, &row, &path, &warns);
     // `--then`: the part still to do, an issue that follows the row just written
     if let Some(t) = a.one("then") {
         let (kid, kpath, kwarns) = write::then::child(&r, &row, &t, a.has("force"))?;
-        batch::emit_warns(&kwarns);
-        hook::record_row_asks("cli", "add", &r.root, &kid, &kwarns);
-        batch::written(a, &r, &kid, &kpath);
+        filed(a, &r, &kid, &kpath, &kwarns);
     }
-    // c2: open held rows on the new row's files, verdicts ready — human
-    // output after the add result, never a hook line; itself excluded. Under
-    // `--json` stdout stays one JSON row per line, so the held text is a
-    // warning on stderr instead.
-    let held = hook::held_add_text(&r, &row.files, &row.id);
+    print_held(a, &r, &row);
+    Ok(())
+}
+
+/// What every filed row says and records: warnings, asks, the receipt.
+pub(crate) fn filed(a: &Args, r: &Repo, row: &core::Row, path: &std::path::Path, warns: &[String]) {
+    batch::emit_warns(warns);
+    hook::record_row_asks("cli", "add", &r.root, row, warns);
+    batch::written(a, r, row, path);
+}
+
+/// c2: open held rows on the new row's files, verdicts ready — human output
+/// after the add result, never a hook line; itself excluded. Under `--json`
+/// stdout stays one JSON row per line, so the held text goes to stderr.
+pub(crate) fn print_held(a: &Args, r: &Repo, row: &core::Row) {
+    let held = hook::held_add_text(r, &row.files, &row.id);
     if a.has("json") {
         eprint!("{held}");
     } else {
         print!("{held}");
     }
-    Ok(())
 }
 
 /// `fael claim <id>` — this branch holds the issue (see claim::claim).

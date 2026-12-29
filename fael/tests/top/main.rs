@@ -26,6 +26,7 @@ mod find_owner;
 mod found_bytes;
 mod gate_broken;
 mod git_budget;
+mod handoff;
 mod held_rotate;
 mod help;
 mod install;

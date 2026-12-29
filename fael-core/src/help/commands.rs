@@ -74,6 +74,17 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
      closing the issue ends it)",
     ),
     (
+        "handoff",
+        "hand work to a fresh session with one paste line",
+        "fael handoff <save|start> [args] [--title t] [--files a,b] [--attach path] [--start step] [--json]
+    (fael handoff save <topic> \"<text>\" --title \"<t>\" files a todo keyed <topic>:handoff, as `add` does, and prints
+     one line to paste into a fresh session of any agent with a shell;
+     --attach copies a file beside the journal (repeat it; 50 MB in all; this machine only);
+     --start adds a step the next session does first (repeat it);
+     fael handoff start [topic|id] prints the hand-off: its START steps, text and attached paths;
+     fael never runs a step)",
+    ),
+    (
         "next",
         "claim the best free issue or todo and print it",
         "fael next
