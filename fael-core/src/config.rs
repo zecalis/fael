@@ -19,7 +19,7 @@ pub enum CrossKey {
 pub struct Config {
     /// Extra kinds this repo declares on top of `CORE_KINDS`.
     pub kinds: Vec<String>,
-    /// Row size limit in bytes — clamped to `ROW_BYTES_MAX`.
+    /// Row size limit in bytes — clamped to `ROW_BYTES_MAX`; a hand-off has its own cap.
     pub row_bytes: usize,
     /// Allowed first segments of `key`; empty = any. Outside it is a warning, never a reject.
     pub key_domains: Vec<String>,

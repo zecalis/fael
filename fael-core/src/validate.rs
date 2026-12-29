@@ -1,4 +1,6 @@
-use crate::{CORE_KINDS, Config, KEY_MAX, ROW_BYTES_MAX, Row, anchor};
+use crate::{
+    CORE_KINDS, Config, HANDOFF_BYTES_MAX, KEY_MAX, ROW_BYTES_MAX, Row, anchor, is_handoff,
+};
 use std::path::Path;
 
 /// Check an add row before it is written. `Err` is the message shown to the agent:
@@ -172,10 +174,19 @@ fn check_common(row: &Row, cfg: &Config) -> Result<(), String> {
         }
         None => line.len(),
     };
-    let limit = cfg.row_bytes.min(ROW_BYTES_MAX);
+    let (limit, fix) = match is_handoff(row) {
+        true => (
+            HANDOFF_BYTES_MAX,
+            "move the long part to a file: fael handoff save … --attach <path>",
+        ),
+        false => (
+            cfg.row_bytes.min(ROW_BYTES_MAX),
+            "trim the text or split it into rows",
+        ),
+    };
     if size > limit {
         return Err(format!(
-            "rejected: row is {size} bytes, limit is {limit} — trim the text or split it into rows"
+            "rejected: row is {size} bytes, limit is {limit} — {fix}"
         ));
     }
     if let Some(what) = secret(&line) {

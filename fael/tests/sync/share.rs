@@ -177,3 +177,38 @@ fn concurrent_bumps_converge_on_the_newest_event() {
     assert_eq!(ra[0]["id"], id.as_str());
     assert_eq!(ra, rb, "both clones fold to the same row");
 }
+
+/// A hand-off longer than an ordinary row travels whole: the text sits in the
+/// row, so the other clone's `handoff start` prints every line of it.
+#[test]
+fn a_long_handoff_reads_back_whole_on_another_clone() {
+    let remote = bare("long-handoff");
+    let a = repo("long-handoff-a", "Alice", "alice@example.com");
+    let b = clone(&a, "long-handoff-b", "Bob", "bob@example.com");
+    point(&a, &remote);
+    point(&b, &remote);
+
+    // over 2 rows' worth of bytes, yet under Windows' 32k-character command line
+    let text: String = (0..700)
+        .map(|i| format!("schema_{i}: ตารางที่ {i}\n"))
+        .collect();
+    assert!(text.len() > 2 * fael_core::ROW_BYTES_MAX);
+    let save = ["handoff", "save", "schemas", text.as_str()];
+    let rest = [
+        "--title",
+        "carry on with the schemas",
+        "--files",
+        "doc:sync",
+    ];
+    let (ok, out, err) = fael(&a, &[&save[..], &rest[..]].concat());
+    assert!(ok, "{out}{err}");
+    assert!(!err.contains("split it"), "{err}");
+
+    let (ok, _, err) = sync(&a);
+    assert!(ok, "{err}");
+    let (ok, out, err) = sync(&b);
+    assert!(ok && out.contains("ingested 1"), "{out}{err}");
+    let (ok, out, err) = fael(&b, &["handoff", "start", "schemas"]);
+    assert!(ok, "{err}");
+    assert!(out.contains(text.trim_end()), "the whole text arrives");
+}

@@ -107,6 +107,9 @@ pub fn is_handoff(r: &Row) -> bool {
 }
 /// Hard cap on one serialised row, in bytes (Thai is 3 bytes/char).
 pub const ROW_BYTES_MAX: usize = 10 * 1024;
+/// The same cap for a hand-off ([`is_handoff`]): one row per topic that the next
+/// session needs whole, so it cannot be split. Not lowered by `row_bytes`.
+pub const HANDOFF_BYTES_MAX: usize = 64 * 1024;
 pub const KEY_MAX: usize = 64;
 
 /// A file glob (`*`, `?`, `[...]`) is a pattern, not a path — `find` matches
