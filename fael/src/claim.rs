@@ -176,6 +176,13 @@ fn take(
         )),
         None => {}
     }
+    // nobody touched it for days: main may have done part of it since
+    if let Some(d) = core::row_untouched(old, core::now_ms() as i64) {
+        warns.push(format!(
+            "warning: {0} was untouched for {d}d — check what is left of it first: done? fael close {0} \"<why>\" · part done? fael add todo \"<what is left>\" --supersedes {0}",
+            old.id
+        ));
+    }
     let mut stamped = stamp.clone();
     crate::session::tag_stamp(&r.root, &old.id, &mut stamped);
     let (row, path, mut more) = core::bump_row(

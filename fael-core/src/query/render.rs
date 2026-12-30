@@ -163,7 +163,7 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
     } else {
         fold(rows, &successors)
     };
-    let day = super::revisit::today();
+    let (day, now) = (super::revisit::today(), crate::now_ms() as i64);
     let notes = if full {
         close_notes(log)
     } else {
@@ -180,6 +180,7 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
             continue;
         }
         let id = ab.short(&r.id);
+        let open = !closed.contains(r.id.as_str()) && !successors.contains_key(r.id.as_str());
         let mark = &state_mark(log, r, &closed, &successors, &restored, &ab);
         let mark = &followed_by(mark, followers.get(r.id.as_str()), &ab);
         let mark = &folded(mark, folds.heads.get(r.id.as_str()), &ab);
@@ -194,6 +195,8 @@ fn render_inner(log: &Log, rows: &[&Row], budget: usize, full: bool, cut: Option
             super::revisit::row_waiting(r, &day)
                 .then(|| format!("waiting: {}", r.revisit().unwrap_or_default().trim())),
             r.held().map(|h| format!("held @{h}")),
+            (super::revisit::row_untouched(r, now).filter(|_| open))
+                .map(|d| format!("untouched {d}d")),
         ];
         let route: Vec<String> = route.into_iter().flatten().collect();
         let route = if route.is_empty() {

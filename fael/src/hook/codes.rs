@@ -171,6 +171,7 @@ const WARNINGS: &[(&str, &str)] = &[
     ("is not under", "path_resolved"),
     ("the user's call", "supersedes_user"),
     ("was held @", "claim_taken"),
+    ("was untouched for", "claim_untouched"),
     ("warning: scope", "chunk_scope"),
     ("fael.remote is set", "purge_remote"),
     ("delete that folder by hand", "purge_attachments"),

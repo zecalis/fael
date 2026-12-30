@@ -64,14 +64,26 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     let all: Vec<&core::Row> = core::find(&c.log, &core::Filter::default());
     let f = core::Focus::from_rows(branch.as_deref(), &all);
     focus::write(&c.session, &c.repo.root, &f);
-    let (shown, lead) = start_rows(&all, &f, &reader, e.client.as_deref());
-    let (text, n) = brief_text(&c.log, &shown, lead, c.repo.cfg.kickoff_tokens);
+    let (shown, lead, rest) = super::start_rows::start_rows(
+        &all,
+        &f,
+        &reader,
+        e.client.as_deref(),
+        &core::abbrev(&c.log),
+    );
+    let room = (c.repo.cfg.kickoff_tokens).saturating_sub(core::est_tokens(&rest));
+    let (text, n) = brief_text(&c.log, &shown, lead, room);
+    let text = text + &rest;
     let body = crate::journal::tag(text, &c.tags);
     // like the read/edit push: usage counts only the ids render actually
     // said — rows the budget cut off never reached any context
     let said = &shown[..n.min(shown.len())];
     let mut ids: Vec<String> = said.iter().map(|r| r.id.clone()).collect();
-    let keys: Vec<String> = ids.clone();
+    // a brief that only counts names no row: its own key says it once
+    let keys = match ids.is_empty() && !body.is_empty() {
+        true => vec!["~start:rest".to_string()],
+        false => ids.clone(),
+    };
     let adopted = crate::journal::home(&c.repo).is_some();
     let seen = seen_path(&c.session, &c.agent, &c.repo.root);
     let mut out = Outbox::open(
@@ -155,40 +167,6 @@ fn brief_text(log: &core::Log, rows: &[&core::Row], lead: bool, budget: usize) -
         }
     }
     titles(core::render(log, rows, budget))
-}
-
-/// The rows session start hands over, ranked: open hand-offs (`:handoff`
-/// key) of this branch's work — filed on the start branch or carrying a
-/// Focus key — then open rows `to` this reader; the flag says the first row
-/// is a hand-off. `client` is the agent's own name (`opencode`, `codex`,
-/// `claude`): a row `--to opencode` reaches every OpenCode session in the
-/// repo, whoever runs it.
-fn start_rows<'a>(
-    all: &[&'a core::Row],
-    f: &core::Focus,
-    reader: &str,
-    client: Option<&str>,
-) -> (Vec<&'a core::Row>, bool) {
-    let handoff = |r: &core::Row| {
-        core::is_handoff(r)
-            && (r.key.as_deref().is_some_and(|k| f.keys.contains(k))
-                || (r.branch().is_some() && r.branch() == f.branch.as_deref()))
-    };
-    let mine = |r: &core::Row| {
-        r.to_who().is_some_and(|t| {
-            core::to_matches(t, reader) || client.is_some_and(|c| t.eq_ignore_ascii_case(c))
-        })
-    };
-    let rank = |rows: Vec<&'a core::Row>| core::ranked(rows, Some(reader), |_| 0, core::fresh_ts);
-    let mut out = rank(all.iter().copied().filter(|r| handoff(r)).collect());
-    let lead = !out.is_empty();
-    out.extend(rank(
-        all.iter()
-            .copied()
-            .filter(|r| !handoff(r) && mine(r))
-            .collect(),
-    ));
-    (out, lead)
 }
 
 /// The held chunk's line, then its inbox line. The chunk line is never cut, the
