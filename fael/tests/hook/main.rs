@@ -23,6 +23,7 @@ mod ask_sessions;
 mod autosync;
 mod autoupdate;
 mod baseline;
+mod carried;
 mod changed_hint;
 mod checkpoint;
 mod client_rows;

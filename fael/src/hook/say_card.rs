@@ -149,6 +149,16 @@ pub(crate) fn policy(k: &Kind) -> Policy {
                 &[At::Search],
             )
         },
+        // ids to find again, not a hand-off: the last line an over-budget start drops
+        Kind::Carried { .. } => Policy {
+            cut: Cut::Last(10),
+            ..card(
+                SayKind::Carried,
+                Key,
+                Some("fael find"),
+                &[At::SessionStart],
+            )
+        },
         Kind::ChunkBrief { .. } => card(
             SayKind::ChunkBrief,
             Key,

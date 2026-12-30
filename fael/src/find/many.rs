@@ -90,6 +90,18 @@ pub(crate) fn find_many(a: &Args, ids: &[String]) -> Result<(), String> {
     let spell = |left: &[String]| format!("fael find {}", left.join(" "));
     let p = pull(&r, base, jtags, ids, a.has("json"), &spell);
     print!("{}", p.text);
+    // read by id like `find <id>`: in context now, and a pull stats counts
+    let shown: Vec<&str> = p.shown.iter().map(String::as_str).collect();
+    crate::hook::note_seen(&crate::session::hook_session(&r.root), &r.root, &shown);
+    let id = p.shown.join(",");
+    crate::hook::record_found(
+        "cli",
+        "find",
+        &r.root,
+        &p.text,
+        &p.shown,
+        (None, &[], Some(&id)),
+    );
     // like batch close: the bad ids ride stdout beside what saved
     p.errors.iter().for_each(|e| println!("{e}"));
     match p.errors.len() {

@@ -62,14 +62,14 @@ pub(crate) fn record_found(
         q["files"] = files.into();
     }
     if let Some(i) = id {
+        super::carried::note_opened(&session, root, found);
         q["id"] = i.into();
     }
     row["q"] = q;
     asks::append_row(row);
 }
 
-/// One usage row, every key `record_usage` writes — shared with the 0-byte
-/// `in-context-at-edit` row so the two shapes cannot drift.
+/// One usage row, every key `record_usage` writes — shared with the 0-byte `in-context` row.
 pub(crate) fn usage_row(
     client: &str,
     event: &str,

@@ -8,7 +8,7 @@
 //!
 //! The session's seen list (per session + sub-agent + worktree, gone on
 //! compact) holds a row id per row said, `~<id>` per edit-hint ask (`~*`, the old generic clause, in older lists) and
-//! `@<id>` per in-context mark and `^<id>` per cited id (`cited`); `~start:<id>`
+//! `@<id>` per in-context mark, `^<id>` per cited id (`cited`), `~opened:<id>` per `find <id>`; `~start:<id>`
 //! (older lists) and `~start:chunk:<uid>` per session-start line.
 //! No session = no file: every line is said, nothing remembered.
 //!
@@ -88,6 +88,8 @@ pub(crate) enum Kind {
     /// in the brief is not pushed again at the first edit of the same
     /// session (say-once across start and push).
     Brief { keys: Vec<String> },
+    /// The open work a compacted session was working with (`carried`).
+    Carried { ids: Vec<String> },
     /// Session start's pointer to the chunk run this worktree holds: split
     /// from `Brief` so row rates never carry a line that names no row.
     ChunkBrief { uid: String },
@@ -153,7 +155,7 @@ impl Kind {
     /// The seen-list lines this kind names — spent only under `Once::Key`.
     pub(crate) fn keys(&self) -> Vec<String> {
         match self {
-            Kind::Row { ids } => ids.clone(),
+            Kind::Row { ids } | Kind::Carried { ids } => ids.clone(),
             Kind::Ask { ids, .. } => ids.iter().map(|i| format!("~{i}")).collect(),
             Kind::Cited { ids } => ids.iter().map(|i| format!("~cited:{i}")).collect(),
             Kind::Finding { file, line } => vec![format!("~finding:{file}:{line}")],
@@ -207,7 +209,7 @@ impl Kind {
             Kind::Finding { file, .. } => vec![file.clone()],
             Kind::Overlap { owner, file } => vec![format!("{owner}:{file}")],
             Kind::Peer { file } => vec![file.clone()],
-            Kind::Inbox { ids, .. } => ids.clone(),
+            Kind::Inbox { ids, .. } | Kind::Carried { ids } => ids.clone(),
             Kind::Checkpoint { key } | Kind::BriefDrift { key } => vec![key.clone()],
             Kind::Retired { id } | Kind::OwnerCall { id } => vec![id.clone()],
             Kind::ChunkBrief { uid } => vec![uid.clone()],
@@ -236,8 +238,7 @@ impl Kind {
     }
 }
 
-/// One thing to say. `text` goes into the context verbatim (it carries its
-/// own line breaks).
+/// One thing to say. `text` goes in verbatim (it carries its own line breaks).
 #[derive(Clone)]
 pub(crate) struct Line {
     pub(crate) kind: Kind,
@@ -293,7 +294,7 @@ impl Outbox {
         &self.seen
     }
 
-    /// True when `line` was in the seen list at `open`.
+    /// `line` was in the seen list at `open`.
     pub(crate) fn has(&self, line: &str) -> bool {
         self.lines.contains(line)
     }
@@ -302,8 +303,7 @@ impl Outbox {
         self.has(key) || self.spent.iter().any(|k| k == key)
     }
 
-    /// The keys `kind` would spend now; `None` when a line of it would be
-    /// dropped because every one is already spent.
+    /// The keys `kind` would spend now; `None` when every one is already spent.
     fn fresh_keys(&self, kind: &Kind) -> Option<Vec<String>> {
         if policy(kind).once != Once::Key || self.file.is_none() {
             return Some(vec![]);

@@ -5,7 +5,7 @@
 
 use crate::Repo;
 use fael_core::{self as core, work_read::HistoryRun};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// `plan:<name>:handoff` / `plan:<name>:chunk-<n>` → the plan name.
 fn plan_of(key: &str) -> Option<&str> {
@@ -21,11 +21,13 @@ fn plan_of(key: &str) -> Option<&str> {
 /// Did a done run end the chunk this note was filed in? Its branch is the run's, or its
 /// session is the run's and its key names the run's plan; a note written after the run
 /// ended belongs to later work.
-fn chunk_done(row: &core::Row, ends: &[HistoryRun]) -> bool {
+/// `ends` carries each run's end already parsed: this runs once per note, and parsing
+/// there cost notes x runs timestamps.
+fn chunk_done(row: &core::Row, ends: &[End]) -> bool {
     let plan = row.key.as_deref().and_then(plan_of);
     let born = core::ts_ms(&row.ts);
-    ends.iter().any(|e| {
-        let before = matches!((born, core::ts_ms(&e.ended)), (Some(b), Some(x)) if b <= x);
+    ends.iter().any(|(ended, e)| {
+        let before = matches!((born, ended), (Some(b), Some(x)) if b <= *x);
         before
             && (row.branch().is_some_and(|b| e.branch.as_deref() == Some(b))
                 || (plan.is_some()
@@ -35,6 +37,9 @@ fn chunk_done(row: &core::Row, ends: &[HistoryRun]) -> bool {
                         .is_some_and(|s| e.session.as_deref() == Some(s))))
     })
 }
+
+/// An ended run and its `ended` time in ms.
+type End = (Option<i64>, HistoryRun);
 
 /// Ids of the retired notes among the open rows. `git` adds the merged-branch proof
 /// (`find::view`, a fixed number of spawns per pull however many branches the repo
@@ -85,12 +90,13 @@ fn derive(
             .find(|c| c.uid == uid)
             .map(|c| c.state.as_str())
     };
-    let ends: Vec<HistoryRun> = core::work_read::history(r.work_dir())
+    let ends: Vec<End> = core::work_read::history(r.work_dir())
         .into_iter()
         .filter(|e| match state(&e.chunk) {
             Some(s) => s == "review" || s == "done",
             None => e.done,
         })
+        .map(|e| (core::ts_ms(&e.ended), e))
         .collect();
     let notes = log
         .rows
@@ -100,6 +106,8 @@ fn derive(
     // the notes whose branch git must say merged, asked together: one pull however
     // many branches there are, and none at all when no note is a candidate
     let mut ask: Vec<(&core::Row, &str)> = vec![];
+    // `is_trunk` reads files: once per branch, not once per note
+    let mut trunk: HashMap<&str, bool> = HashMap::new();
     for w in notes {
         let tied = w.branch().filter(|b| !b.is_empty());
         let handoff = w.key.as_deref().and_then(plan_of).is_some();
@@ -113,7 +121,9 @@ fn derive(
             && !handoff
             // the branch being worked on and the trunk are not "merged work"
             && Some(b) != head.as_deref()
-            && !crate::journal::is_trunk(&r.root, b)
+            && !*trunk
+                .entry(b)
+                .or_insert_with(|| crate::journal::is_trunk(&r.root, b))
         {
             ask.push((w, b));
         }

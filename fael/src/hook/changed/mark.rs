@@ -15,8 +15,15 @@ pub(crate) fn mark_dormant(r: &crate::Repo, log: &mut core::Log) {
 /// proof runs only for notes a start can hand over (`retired::ids_for_start`).
 pub(crate) fn mark_dormant_start(r: &crate::Repo, log: &mut core::Log) {
     let al = crate::aliases::load(r, log, false);
-    let ids = dormant_ids(r, log, &al);
-    let retired = crate::hook::retired::ids_for_start(r, log);
+    // neither reads what the other finds: file hashing beside the git proof
+    let (ids, retired) = std::thread::scope(|s| {
+        let dormant = s.spawn(|| dormant_ids(r, log, &al));
+        let retired = crate::hook::retired::ids_for_start(r, log);
+        let ids = dormant
+            .join()
+            .unwrap_or_else(|e| std::panic::resume_unwind(e));
+        (ids, retired)
+    });
     log.dormant = ids.union(&retired).cloned().collect();
     log.retired = retired;
 }
@@ -47,10 +54,13 @@ fn dormant_ids(r: &crate::Repo, log: &core::Log, al: &core::Aliases) -> HashSet<
         .union(&core::superseded(log))
         .copied()
         .collect();
-    let mut blobs = super::Blobs::new();
-    log.rows
+    let open: Vec<&core::Row> = log
+        .rows
         .iter()
         .filter(|w| !hide.contains(w.id.as_str()))
+        .collect();
+    let mut blobs = super::prehash(&open, &r.root, al, super::STAMP_MAX_BYTES);
+    open.into_iter()
         .filter(|w| super::dormant(w, &r.root, al, &mut blobs, super::STAMP_MAX_BYTES))
         .map(|w| w.id.clone())
         .collect()

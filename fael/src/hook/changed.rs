@@ -6,10 +6,12 @@
 //! `fh`, or a file that resolves nowhere, is unknown, never changed.
 
 use crate::core;
+use prehash::{may_sleep, prehash};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 mod mark;
+mod prehash;
 pub(crate) use mark::{mark_dormant, mark_dormant_files, mark_dormant_start, mark_dormant_with};
 
 /// Files bigger than this are never hashed on the push path (the stamp side
@@ -123,9 +125,7 @@ pub(crate) fn dormant(
     let Some(fh) = r.file_hashes().filter(|fh| !fh.is_empty()) else {
         return false;
     };
-    !core::is_work(&r.kind)
-        && !core::is_handoff(r)
-        && r.held().is_none()
+    may_sleep(r)
         && fh.iter().all(|(f, v)| {
             let (Some(want), Some(target)) = (v.as_str(), resolve(al, root, f)) else {
                 return false;
