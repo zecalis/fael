@@ -58,14 +58,14 @@ fn each_kind_earns_on_its_own_outcome() {
         r#""event":"in-context","ids":[],"in_context":["D"],"in_context_notes":["N"]"#,
     ) + &pull(4, r#""found":["D"],"q":{"key":"k:x"}"#)
         + &pull(5, r#""found":["D"],"q":{"files":["b.rs"]}"#);
-    // D was opened before the compact, U after it, A closed after it, N never
+    // D was opened before the compact, O after it, A closed after it, N never
     let usage = usage
         + &pull(5, r#""found":["D"],"q":{"id":"D"}"#)
         + &line(
             6,
-            r#""event":"session-start","ids":[],"said":[{"kind":"carried","key":"D"},{"kind":"carried","key":"U"},{"kind":"carried","key":"A"},{"kind":"carried","key":"N"}]"#,
+            r#""event":"session-start","ids":[],"said":[{"kind":"carried","key":"D"},{"kind":"carried","key":"O"},{"kind":"carried","key":"A"},{"kind":"carried","key":"N"}]"#,
         )
-        + &pull(7, r#""found":["X","U"],"q":{"id":"X,U"}"#);
+        + &pull(7, r#""found":["X","O"],"q":{"id":"X,O"}"#);
     let p = super::super::parse::parse(
         &usage,
         Path::new("/w/state/usage.jsonl"),
@@ -78,7 +78,7 @@ fn each_kind_earns_on_its_own_outcome() {
     assert_eq!(got("ask"), (1, 1), "A closed, * not counted");
     assert_eq!(got("pointer"), (2, 1), "k:x pulled, k:y never");
     assert_eq!(got("bodies"), (1, 1), "a find by id after it");
-    assert_eq!(got("carried"), (4, 2), "U opened and A closed after it");
+    assert_eq!(got("carried"), (4, 2), "O opened and A closed after it");
     assert_eq!(got("cited"), (1, 1), "G closed after the commit line");
     assert_eq!(
         got("finding"),

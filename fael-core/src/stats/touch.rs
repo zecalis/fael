@@ -34,7 +34,9 @@ impl<'a> Touches<'a> {
             };
             let did = out.entry((repo, session_stem(s))).or_default();
             did.ids.extend(strs(v, "cited"));
-            did.ids.extend(v["q"]["id"].as_str());
+            // comma-joined when one find named several
+            did.ids
+                .extend(v["q"]["id"].as_str().into_iter().flat_map(|i| i.split(',')));
             did.files.extend(strs(v, "files"));
         }
         Touches(out)
@@ -49,5 +51,21 @@ impl<'a> Touches<'a> {
             || log
                 .and_then(|l| l.rows.iter().find(|r| r.id == id))
                 .is_some_and(|r| r.files.iter().any(|f| did.files.contains(f.as_str())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Touches;
+    use std::path::Path;
+
+    /// `find A B` stores both ids in one field: each counts as found, a third does not.
+    #[test]
+    fn each_id_of_a_multi_id_find_is_acted_on() {
+        let line = r#"{"ts":"2026-10-02T00:00:00.000Z","repo":"/w/r","client":"claude","session":"s1","event":"find","found":["A","B"],"q":{"id":"A,B"}}"#;
+        let p = super::super::parse::parse(line, Path::new("/w/state/usage.jsonl"), &[]);
+        let t = Touches::index(&p);
+        let acted = |id| t.acted("/w/r", "s1", id, None);
+        assert_eq!([acted("A"), acted("B"), acted("C")], [true, true, false]);
     }
 }
