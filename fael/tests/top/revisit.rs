@@ -1,5 +1,5 @@
 //! Chunk 5 (PLAN-fael-row-hygiene): `add --revisit` stores the field,
-//! `find --revisit` lists, kickoff wakes due dates from outside the file
+//! kickoff wakes due dates from outside the file
 //! filter and counts free text.
 
 use std::path::{Path, PathBuf};
@@ -92,5 +92,5 @@ fn kickoff_wakes_due_and_counts_text() {
     assert!(!out.contains("text xyz"), "{out}");
     // the free text counts with a pointer to find
     assert!(out.contains("1 row waiting on revisit"), "{out}");
-    assert!(out.contains("fael find --revisit"), "{out}");
+    assert!(out.contains("marked `waiting:` in fael find"), "{out}");
 }

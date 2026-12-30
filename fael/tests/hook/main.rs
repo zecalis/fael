@@ -25,6 +25,7 @@ mod autoupdate;
 mod baseline;
 mod changed_hint;
 mod checkpoint;
+mod client_rows;
 mod clients;
 mod close_hint;
 mod compact;

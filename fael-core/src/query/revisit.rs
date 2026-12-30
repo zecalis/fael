@@ -2,7 +2,7 @@
 //! (`YYYY-MM` or `YYYY-MM-DD`) or free text (`mdl lands`). A date ≤ today is
 //! *due*: `kickoff` lists it first, even from outside the file filter, so a
 //! sleeping row wakes up on time. Free text never lists — kickoff counts it
-//! (`fael find --revisit` shows it).
+//! (a list marks it `(waiting: …)`).
 //!
 //! Dates compare as strings: zero-padded `YYYY-MM[-DD]` sorts
 //! chronologically, and a bare `YYYY-MM` is a prefix of any day inside it,
@@ -69,11 +69,26 @@ pub fn row_waiting(r: &Row, today: &str) -> bool {
         .is_some_and(|v| !v.trim().is_empty() && !due(v, today))
 }
 
-/// Open rows whose revisit is free text — kickoff counts them,
-/// `find --revisit` lists them. Gone rows stay counted: the count line
-/// points at `find --revisit`, which lists them too, and kickoff never
-/// lists free-text rows at all — filtering here would split the count
-/// from its list instead of matching any list.
+/// Days without a touch after which an open todo is due for a re-check. A trial
+/// value (key product:recheck): in one repo 46 of 57 todos this old no longer
+/// matched main, against 17 of 41 under 2 days.
+pub const RECHECK_DAYS: i64 = 5;
+
+/// How many days nobody touched this open todo, once that is `RECHECK_DAYS` or
+/// more. A bump or a claim restamps `ts`, so either starts the clock again. A
+/// held row is being worked on and one with a revisit names its own time:
+/// neither is ever due here. It says how old the row is, never that it is done.
+pub fn row_untouched(r: &Row, now_ms: i64) -> Option<i64> {
+    let own_time = r.revisit().is_some_and(|v| !v.trim().is_empty());
+    if r.kind != "todo" || r.held().is_some() || own_time {
+        return None;
+    }
+    let days = (now_ms - crate::ts_ms(&r.ts)?) / 86_400_000;
+    (days >= RECHECK_DAYS).then_some(days)
+}
+
+/// Open rows whose revisit is free text — kickoff counts them, a list marks
+/// each `(waiting: …)`. Gone rows stay counted: `find` lists them too.
 pub fn waiting(log: &Log) -> Vec<&Row> {
     super::find(log, &Filter::default())
         .into_iter()
@@ -88,7 +103,7 @@ pub fn waiting(log: &Log) -> Vec<&Row> {
 /// full, so they need no line).
 pub fn waiting_line(n: usize) -> String {
     format!(
-        "fael: {n} {} waiting on revisit — fael find --revisit (MCP find revisit=true)\n",
+        "fael: {n} {} waiting on revisit — marked `waiting:` in fael find\n",
         if n == 1 { "row" } else { "rows" }
     )
 }

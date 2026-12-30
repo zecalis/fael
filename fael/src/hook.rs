@@ -72,6 +72,7 @@ mod search;
 mod session;
 mod shape;
 mod spent_notes;
+mod start_rows;
 mod stash;
 mod state;
 mod stats_handoff;

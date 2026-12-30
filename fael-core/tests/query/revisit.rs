@@ -1,6 +1,6 @@
 //! `--revisit` (PLAN-fael-row-hygiene chunk 5): date vs text, a due date
 //! pins its row first at kickoff even from outside the file filter,
-//! `find --revisit` lists, free text only counts.
+//! free text only counts; a todo nobody touched for days is marked.
 
 use super::{ids, row};
 use fael_core::*;
@@ -165,8 +165,7 @@ fn find_revisit_filters_any_or_substring() {
 #[test]
 fn waiting_counts_free_text_only() {
     let mut l = log();
-    // free text on gone files still counts: the count line points at
-    // `find --revisit`, which lists it too
+    // free text on gone files still counts: `find` lists it too
     l.rows.push(dated(
         "D0000000000000000000000014",
         "note",
@@ -176,7 +175,7 @@ fn waiting_counts_free_text_only() {
     assert_eq!(ids(&waiting(&l)), ["14", "13"]);
     assert!(waiting_line(1).contains("1 row waiting on revisit"));
     assert!(waiting_line(2).contains("2 rows waiting on revisit"));
-    assert!(waiting_line(1).contains("fael find --revisit"));
+    assert!(waiting_line(1).contains("waiting:"));
 }
 
 #[test]
@@ -254,4 +253,48 @@ fn bump_keeps_sets_and_clears_revisit() {
     )
     .unwrap();
     assert!(b3.revisit.is_none());
+}
+
+const DAY: i64 = 86_400_000;
+
+/// An open todo filed `days` days before now.
+fn aged(id: &str, kind: &str, days: i64) -> Row {
+    let mut r = row(id, kind, &["src/a.rs"], None);
+    r.ts = rfc3339((now_ms() as i64 - days * DAY) as u64);
+    r
+}
+
+#[test]
+fn untouched_is_an_open_todo_left_alone_for_days() {
+    let now = now_ms() as i64;
+    let t = |r: &Row| row_untouched(r, now);
+    let old = aged("E0000000000000000000000010", "todo", RECHECK_DAYS);
+    assert_eq!(t(&old), Some(RECHECK_DAYS));
+    // one day short, and every other kind, is not due
+    assert_eq!(t(&aged("E10", "todo", RECHECK_DAYS - 1)), None);
+    for kind in ["issue", "decision", "note"] {
+        assert_eq!(t(&aged("E10", kind, 90)), None, "{kind}");
+    }
+    // held = being worked on; a revisit names its own time
+    let mut held = old.clone();
+    held.extra.insert("held".into(), "feat/x".into());
+    assert_eq!(t(&held), None);
+    let mut parked = old.clone();
+    parked.revisit = Some(FUTURE.into());
+    assert_eq!(t(&parked), None);
+}
+
+#[test]
+fn a_list_line_says_how_long_a_todo_was_untouched_until_it_closes() {
+    let mut l = log();
+    let id = "E0000000000000000000000020";
+    l.rows = vec![aged(id, "todo", 9)];
+    let line = |l: &Log| render(l, &l.rows.iter().collect::<Vec<_>>(), 1000);
+    assert!(line(&l).contains("(untouched 9d)"), "{}", line(&l));
+    l.closes.push(Row {
+        kind: "close".into(),
+        reference: Some(id.into()),
+        ..Row::default()
+    });
+    assert!(!line(&l).contains("untouched"), "{}", line(&l));
 }
