@@ -105,3 +105,18 @@ fn next_warns_on_an_untouched_todo() {
     let (_, out, _) = fael(&d, &["find", "--kind", "todo"], "");
     assert!(!out.contains("untouched"), "{out}");
 }
+
+/// A hold whose branch is gone frees the todo in lists, so taking it warns too.
+#[test]
+fn a_dead_hold_does_not_hide_that_a_todo_was_untouched() {
+    let d = repo();
+    std::fs::write(d.join("src/a.rs"), "// a\n").unwrap();
+    super::git(&d, &["switch", "-q", "-c", "feat/x"]);
+    row(&d, 1, "todo", "hook-test", 9);
+    let f = d.join(".fael/log/fixture/2025-06.jsonl");
+    let held = std::fs::read_to_string(&f).unwrap();
+    std::fs::write(&f, held.replace("}\n", ",\"held\":\"feat/gone\"}\n")).unwrap();
+    let (ok, _, err) = fael(&d, &["next"], "");
+    assert!(ok && err.contains("branch gone"), "{err}");
+    assert!(err.contains("was untouched for 9d"), "{err}");
+}

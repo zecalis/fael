@@ -177,7 +177,10 @@ fn take(
         None => {}
     }
     // nobody touched it for days: main may have done part of it since
-    if let Some(d) = core::row_untouched(old, core::now_ms() as i64) {
+    // (a hold still on it here is a dead branch's or taken by --force)
+    let mut free = old.clone();
+    free.extra.remove("held");
+    if let Some(d) = core::row_untouched(&free, core::now_ms() as i64) {
         warns.push(format!(
             "warning: {0} was untouched for {d}d — check what is left of it first: done? fael close {0} \"<why>\" · part done? fael add todo \"<what is left>\" --supersedes {0}",
             old.id
