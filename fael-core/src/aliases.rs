@@ -7,12 +7,15 @@
 //! never hides one. Swapped names (`a↔b`) therefore push both sides.
 
 use crate::{Log, anchor};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Old → new path pairs (`(old, new)`), deduped, insertion order.
 #[derive(Debug, Default, Clone)]
 pub struct Aliases {
     pairs: Vec<(String, String)>,
+    /// `old` → its indexes in `pairs`, ascending. A pull asks `current` once per
+    /// file a row names; scanning every pair each time grew with both.
+    by_old: HashMap<String, Vec<usize>>,
 }
 
 impl Aliases {
@@ -46,14 +49,34 @@ impl Aliases {
     /// Add pairs, skipping empties, self-pairs and ones already held.
     pub fn merge_pairs(&mut self, pairs: &[(String, String)]) {
         for (o, n) in pairs {
-            if !o.is_empty()
-                && !n.is_empty()
-                && o != n
-                && !self.pairs.contains(&(o.clone(), n.clone()))
-            {
+            if o.is_empty() || n.is_empty() || o == n {
+                continue;
+            }
+            let at = self.by_old.entry(o.clone()).or_default();
+            if !at.iter().any(|&i| self.pairs[i].1 == *n) {
+                at.push(self.pairs.len());
                 self.pairs.push((o.clone(), n.clone()));
             }
         }
+    }
+
+    /// Where the pairs that move `cur` sit, in insertion order: its own old name,
+    /// and (never for an anchor) every directory above it.
+    fn moving(&self, cur: &str, anchored: bool) -> Vec<usize> {
+        let mut at = self.by_old.get(cur).cloned().unwrap_or_default();
+        if !anchored && !self.by_old.is_empty() {
+            for (slash, _) in cur.match_indices('/') {
+                at.extend(self.by_old.get(&cur[..slash]).into_iter().flatten());
+            }
+            at.sort_unstable();
+        }
+        at
+    }
+
+    /// `cur` as pair `i` (one of `moving`) renames it.
+    fn moved_by(&self, cur: &str, i: usize) -> String {
+        let (o, n) = &self.pairs[i];
+        format!("{n}{}", &cur[o.len()..])
     }
 
     /// Add another set's pairs.
@@ -172,13 +195,11 @@ impl Aliases {
             if !seen.insert(cur.clone()) {
                 continue;
             }
-            for (o, n) in &self.pairs {
-                if cur == *o {
-                    stack.push(n.clone());
-                } else if !anchored && under(&cur, o) {
-                    stack.push(format!("{n}{}", &cur[o.len()..]));
-                }
-            }
+            stack.extend(
+                self.moving(&cur, anchored)
+                    .into_iter()
+                    .map(|i| self.moved_by(&cur, i)),
+            );
             out.push(cur);
         }
         out
@@ -191,18 +212,8 @@ impl Aliases {
         let mut cur = f.to_string();
         let mut visited = HashSet::from([cur.clone()]);
         loop {
-            let mut next = None;
-            for (o, n) in &self.pairs {
-                if cur == *o {
-                    next = Some(n.clone());
-                    break;
-                }
-                if !anchored && under(&cur, o) {
-                    next = Some(format!("{n}{}", &cur[o.len()..]));
-                    break;
-                }
-            }
-            match next {
+            let first = self.moving(&cur, anchored).first().copied();
+            match first.map(|i| self.moved_by(&cur, i)) {
                 None => return if cur == f { None } else { Some(cur) },
                 Some(nx) => {
                     if !visited.insert(nx.clone()) {

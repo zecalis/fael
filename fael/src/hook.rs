@@ -26,6 +26,7 @@ mod asks;
 mod askstats;
 mod autosync;
 mod baseline;
+mod carried;
 mod changed;
 mod cited;
 mod claude;

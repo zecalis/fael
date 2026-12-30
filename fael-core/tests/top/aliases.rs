@@ -246,3 +246,29 @@ fn find_and_push_skip_alias_carrier_rows() {
         0
     );
 }
+
+/// `current` and `forward` look pairs up by old name; where a file pair and a
+/// directory pair both move a path, insertion order still decides.
+#[test]
+fn a_file_pair_and_a_directory_pair_resolve_in_insertion_order() {
+    let pair = |o: &str, n: &str| (o.to_string(), n.to_string());
+    let dir = pair("src/old", "lib");
+    let file = pair("src/old/x.rs", "src/y.rs");
+    let dir_first = Aliases::from_pairs(vec![dir.clone(), file.clone(), dir.clone()]);
+    assert_eq!(
+        dir_first.current("src/old/x.rs").as_deref(),
+        Some("lib/x.rs")
+    );
+    let file_first = Aliases::from_pairs(vec![file, dir]);
+    assert_eq!(
+        file_first.current("src/old/x.rs").as_deref(),
+        Some("src/y.rs")
+    );
+    // every pair that moves the path, the last inserted walked first
+    assert_eq!(
+        file_first.forward("src/old/x.rs"),
+        ["src/old/x.rs", "lib/x.rs", "src/y.rs"]
+    );
+    // a ref is opaque: no directory pair moves it
+    assert_eq!(file_first.current("issue:src/old/1"), None);
+}

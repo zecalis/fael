@@ -100,7 +100,8 @@ contract tests alone do not establish full parity.
   own `session` string — its own said-once list, shared with its brief and pushes — and sends `agent`
   = the serving root session only on `stop`.
 - `source` — on `session-start`, send `"compact"` right after the client compacted its context: the
-  pushed rows are gone from it, so fael starts the said-once list over.
+  pushed rows are gone from it, so fael starts the said-once list over and the reply names the open
+  issues and todos the session was working with.
 - `client` — a name for `fael stats`.
 
 Any error, missing field or repo without `.fael/` is `{"block": false}`. Integration cannot break the agent.

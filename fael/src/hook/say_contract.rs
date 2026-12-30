@@ -103,6 +103,12 @@ pub(super) fn all() -> Vec<Line> {
             Kind::OwnerCall { id: "01U".into() },
             "fael: the user decided this, its files changed since:\n- decision: x (01U) — code disagrees? ask the user before you change either\n",
         ),
+        line(
+            Kind::Carried {
+                ids: vec!["01CARRIED".into()],
+            },
+            "fael: open work this session opened, filed or holds — read one again: fael find <id>\n- [01CARRIED] todo x\n",
+        ),
     ]
 }
 
@@ -124,6 +130,7 @@ pub(super) fn slot(k: &Kind) -> usize {
         Kind::ChunkBrief { .. } => 13,
         Kind::CrewCommand { .. } => 14,
         Kind::OwnerCall { .. } => 15,
+        Kind::Carried { .. } => 16,
     }
 }
 

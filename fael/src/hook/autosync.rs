@@ -115,7 +115,8 @@ fn ready(e: &Event) -> Option<Ready> {
 
 pub(crate) fn start(e: &Event) {
     let Some(r) = ready(e) else { return };
-    if seen_before(&r.session, &r.wt, &format!("sync:{}", newest(&r.repo))) {
+    let mark = format!("sync:{}", newest(&r.repo, &crate::read(&r.repo)));
+    if seen_before(&r.session, &r.wt, &mark) {
         return;
     }
     // detached and never awaited: teammates' rows reach later reads, not this stop
@@ -126,11 +127,12 @@ pub(crate) fn start(e: &Event) {
 /// so the kickoff sees what the sync ingests (default detached, bound 0 per
 /// 01M89HSS — `FAEL_SYNC_WAIT_MS` restores the wait). Past the bound the child is
 /// left running detached ([`SessionSync::Running`]).
-pub(crate) fn start_session(e: &Event) -> SessionSync {
+/// `log` is the one session start already read, so the mark costs no second read.
+pub(crate) fn start_session(e: &Event, log: &crate::core::Log) -> SessionSync {
     let Some(r) = ready(e) else {
         return SessionSync::Skipped;
     };
-    if seen_before(&r.session, &r.wt, &format!("sync:{}", newest(&r.repo))) {
+    if seen_before(&r.session, &r.wt, &format!("sync:{}", newest(&r.repo, log))) {
         return SessionSync::Skipped;
     }
     let recently = synced_recently(&r.repo.root);
@@ -200,8 +202,8 @@ fn batch_ssh(root: &Path) -> Option<String> {
 }
 
 /// This writer's newest row or close id — the once-per-newest-row mark.
-fn newest(r: &crate::Repo) -> String {
-    let (log, by) = (crate::read(r), crate::writer(r));
+fn newest(r: &crate::Repo, log: &crate::core::Log) -> String {
+    let by = crate::writer(r);
     let mine = log.rows.iter().chain(&log.closes).filter(|x| x.by == by);
     mine.map(|x| x.id.as_str()).max().unwrap_or("").to_string()
 }

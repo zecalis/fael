@@ -39,7 +39,7 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     super::baseline::mark_started(&c.session, &c.repo.root, &c.log.dormant, again);
     // detached by default (01M89HSS): a finished sync is re-read below so the
     // kickoff sees it; a still-running one gets its one line at the outbox
-    let sync = super::autosync::start_session(e);
+    let sync = super::autosync::start_session(e, &c.log);
     if matches!(sync, super::autosync::SessionSync::Done) {
         let (log, tags) = crate::journal::read(&c.repo);
         c.log = log;
@@ -50,10 +50,7 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     crate::claim::hide_dead_holds(&c.repo, &mut c.log);
     // PLAN-fael-auto-update chunk 3: the daily self-update check, detached too
     crate::install::auto::start();
-    // a compacted or cleared context lost the rows pushed into it — tell them again
-    if again && !c.session.is_empty() {
-        let _ = std::fs::remove_file(seen_path(&c.session, "", &c.repo.root));
-    }
+    let before = forget_seen(e, &c.session, &c.repo.root);
     let branch = start_branch(&c.session, &c.repo.root);
     // once per session: pick up renames committed since the last session, so
     // the read/edit push (which never spawns git) resolves them
@@ -108,6 +105,9 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     let used = core::est_tokens(&body);
     let leftover = c.repo.cfg.kickoff_tokens.saturating_sub(used);
     let mut rest = held_lines(&c, &out, leftover);
+    rest.extend(before.and_then(|seen| {
+        super::carried::line(&c.log, &all, &seen, &ids, &c.session, f.branch.as_deref())
+    }));
     if matches!(sync, super::autosync::SessionSync::Running) {
         rest.push(Line::notice(
             "fael: sync still running — teammates' rows arrive at the next read\n".into(),
@@ -142,6 +142,19 @@ pub(crate) fn session_start(e: &Event) -> Reply {
     }
     r.notice = brief_line(&c, said);
     r
+}
+
+/// A compacted or cleared context lost the rows pushed into it: drop its seen list, so they
+/// are told again. After a compaction the old list is returned: `carried` reads it.
+fn forget_seen(e: &Event, session: &str, root: &Path) -> Option<String> {
+    let source = e.source.as_deref();
+    if session.is_empty() || !matches!(source, Some("compact" | "clear")) {
+        return None;
+    }
+    let p = seen_path(session, "", root);
+    let old = std::fs::read_to_string(&p).unwrap_or_default();
+    let _ = std::fs::remove_file(p);
+    (source == Some("compact")).then_some(old)
 }
 
 /// The brief and how many of `rows` it says. The first-ranked hand-off of

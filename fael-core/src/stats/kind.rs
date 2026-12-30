@@ -59,6 +59,8 @@ pub enum SayKind {
     /// A `from: user` decision whose every stamped file changed: one line at the edit of
     /// its file, so the user's call is never lost to file churn.
     OwnerCall,
+    /// The open work a compacted session was working with, said at the start after it.
+    Carried,
 }
 
 /// What an entry of a kind must be followed by, in the same session, to count
@@ -85,11 +87,14 @@ pub enum Earned {
     Pulled,
     /// A later pull by an id.
     PulledId,
+    /// A later pull of the entry's own id, or its close within a day. Not `InContext`:
+    /// that has no time, and the session used the row before the entry was said.
+    PickedUp,
 }
 
 impl SayKind {
     /// Every kind, in `fael stats` order (`buckets` adds `note` after `row`).
-    pub const ALL: [SayKind; 21] = [
+    pub const ALL: [SayKind; 22] = [
         SayKind::Row,
         SayKind::Brief,
         SayKind::Ask,
@@ -111,6 +116,7 @@ impl SayKind {
         SayKind::ChunkBrief,
         SayKind::CrewCommand,
         SayKind::OwnerCall,
+        SayKind::Carried,
     ];
 
     /// The name on the wire.
@@ -137,6 +143,7 @@ impl SayKind {
             SayKind::ChunkBrief => "chunkbrief",
             SayKind::CrewCommand => "crewcmd",
             SayKind::OwnerCall => "ownercall",
+            SayKind::Carried => "carried",
         }
     }
 
@@ -176,6 +183,7 @@ impl SayKind {
             SayKind::ChunkBrief | SayKind::CrewCommand => Earned::ChunkCall,
             SayKind::Pointer => Earned::Pulled,
             SayKind::Bodies => Earned::PulledId,
+            SayKind::Carried => Earned::PickedUp,
         }
     }
 }
@@ -217,6 +225,7 @@ mod tests {
             SayKind::ChunkBrief => 18,
             SayKind::CrewCommand => 19,
             SayKind::OwnerCall => 20,
+            SayKind::Carried => 21,
         }
     }
 
@@ -262,7 +271,8 @@ mod tests {
                 "retired",
                 "chunkbrief",
                 "crewcmd",
-                "ownercall"
+                "ownercall",
+                "carried"
             ]
         );
     }
